@@ -20,9 +20,11 @@ export const CATEGORIES: Category[] = [
   { id: 'loan', label: '담보 대출', emoji: '🏦', dirs: ['fromBank'] },
   { id: 'repay', label: '대출 상환', emoji: '💳', dirs: ['toBank'] },
   { id: 'sale', label: '부동산 매각', emoji: '🏷️', dirs: ['fromBank'] },
-  { id: 'etc', label: '기타', emoji: '💬', dirs: ['p2p', 'toBank', 'fromBank'] },
+  { id: 'etc', label: '', emoji: '💸', dirs: ['p2p', 'toBank', 'fromBank'] },
 ];
 
 const MAP = new Map(CATEGORIES.map((c) => [c.id, c]));
 export const getCategory = (id: string): Category => MAP.get(id) ?? MAP.get('etc')!;
+/** 표시용 라벨 뒤에 붙일 ' · ' 구분 포함 문자열. 분류가 없으면 빈 문자열 */
+export const catSuffix = (id: string) => { const l = getCategory(id).label; return l ? `${l} · ` : ''; };
 export const categoriesFor = (dir: Direction) => CATEGORIES.filter((c) => c.dirs.includes(dir));

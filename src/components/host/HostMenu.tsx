@@ -11,12 +11,16 @@ import { useToast } from '@/components/ui/Toast';
 import { Toggle } from '@/components/ui/Toggle';
 import { RATE_LABEL, type DiceSettings, type EventRate } from '@/dice/settings';
 import { EVENT_CATALOG, TIER_LABEL } from '@/dice/catalog';
+import type { Side } from '@/dice/engine';
 
-export function HostMenu({ open, onClose, session, data, settings, onSettings }: {
+const SIDES: [Side, string][] = [['S', '아래'], ['W', '왼쪽'], ['N', '위'], ['E', '오른쪽']];
+
+export function HostMenu({ open, onClose, session, data, settings, onSettings, seats, onMoveSeat }: {
   open: boolean; onClose: () => void; session: HostSession; data: RoomData;
   settings: DiceSettings; onSettings: (s: DiceSettings) => void;
+  seats: Record<string, Side>; onMoveSeat: (playerId: string, side: Side) => void;
 }) {
-  const [view, setView] = useState<'main' | 'banker' | 'dex'>('main');
+  const [view, setView] = useState<'main' | 'banker' | 'dex' | 'seats'>('main');
   const [ending, setEnding] = useState(false);
   const toast = useToast();
   const dex: string[] = open ? prefStore.get('dex', []) : [];
@@ -34,11 +38,11 @@ export function HostMenu({ open, onClose, session, data, settings, onSettings }:
 
   return (
     <>
-      <Sheet open={open} onClose={close} title={view === 'main' ? '설정' : view === 'banker' ? '은행장 바꾸기' : `이벤트 도감 ${dex.length}/${EVENT_CATALOG.length}`}>
+      <Sheet open={open} onClose={close} title={view === 'main' ? '설정' : view === 'banker' ? '은행장 바꾸기' : view === 'seats' ? '자리 배치' : `이벤트 도감 ${dex.length}/${EVENT_CATALOG.length}`}>
         {view === 'main' && (
           <div className="space-y-1 pb-2">
             <Row label="효과음"><Toggle on={settings.sound} onChange={(v) => onSettings({ ...settings, sound: v })} /></Row>
-            <Row label="음성 나레이션" sub="기기 내장 음성으로 자막을 읽어 줘요"><Toggle on={settings.voice} onChange={(v) => onSettings({ ...settings, voice: v })} /></Row>
+            <Row label="음성 나레이션" sub="Gemini 음성으로 자막을 읽어 줘요 (안 되면 기기 내장 음성)"><Toggle on={settings.voice} onChange={(v) => onSettings({ ...settings, voice: v })} /></Row>
             <div className="py-3">
               <div className="text-[16px] font-semibold">깜짝 이벤트</div>
               <div className="mt-2 grid grid-cols-4 gap-1 rounded-xl bg-bg p-1">
@@ -48,6 +52,7 @@ export function HostMenu({ open, onClose, session, data, settings, onSettings }:
                 ))}
               </div>
             </div>
+            <MenuLink label="🧭 자리 배치" onClick={() => setView('seats')} />
             <MenuLink label="🎲 이벤트 도감" onClick={() => setView('dex')} />
             <MenuLink label="👑 은행장 바꾸기" onClick={() => setView('banker')} />
             <MenuLink label="게임 끝내기" danger onClick={() => setEnding(true)} />
@@ -62,6 +67,25 @@ export function HostMenu({ open, onClose, session, data, settings, onSettings }:
               </button>
             ))}
             <button onClick={() => setView('main')} className="col-span-2 h-12 font-semibold text-sub">뒤로</button>
+          </div>
+        )}
+        {view === 'seats' && (
+          <div className="pb-2">
+            <div className="mb-3 text-[14px] text-sub">태블릿을 기준으로 각자 앉은 쪽을 골라 주세요. 그쪽을 향해 금액과 주사위 결과가 보여요.</div>
+            <div className="space-y-2">
+              {data.players.map((p) => (
+                <div key={p.id} className="flex items-center gap-3 rounded-2xl bg-bg p-2 pl-3">
+                  <div className="w-20"><NameBadge nickname={p.nickname} color={p.color} /></div>
+                  <div className="grid flex-1 grid-cols-4 gap-1">
+                    {SIDES.map(([s, label]) => (
+                      <button key={s} onClick={() => onMoveSeat(p.id, s)}
+                        className={`h-10 rounded-lg text-[14px] font-semibold ${seats[p.id] === s ? 'bg-ink text-white' : 'bg-white text-ink-3'}`}>{label}</button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button onClick={() => setView('main')} className="mt-2 h-12 w-full font-semibold text-sub">뒤로</button>
           </div>
         )}
         {view === 'dex' && (

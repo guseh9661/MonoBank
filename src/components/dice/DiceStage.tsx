@@ -1,14 +1,25 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { DiceEngine, type RollResult } from '@/dice/engine';
+import { DiceEngine, type RollResult, type Side } from '@/dice/engine';
+import { speak, stopSpeaking } from '@/lib/speak';
+import { Facing } from './sides';
 import type { DiceSettings } from '@/dice/settings';
 import { prefStore } from '@/lib/storage';
 
 const PIP_EMOJI = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
-export function DiceStage({ settings, onToggleSound, compact }: {
+export type StageEvent =
+  | { type: 'start'; side: Side }
+  | { type: 'result'; result: RollResult }
+  | { type: 'hint'; text: string | null };
+
+export function DiceStage({ settings, onToggleSound, compact, rotate, onEvent, onReady }: {
   settings: DiceSettings; onToggleSound?: () => void; compact?: boolean;
+  /** 결과와 자막을 던진 사람 쪽으로 돌린다 (태블릿 전광판) */
+  rotate?: boolean;
+  onEvent?: (e: StageEvent) => void;
+  onReady?: (engine: DiceEngine | null) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const engineRef = useRef<DiceEngine | null>(null);
@@ -20,13 +31,17 @@ export function DiceStage({ settings, onToggleSound, compact }: {
   const [gray, setGray] = useState(false);
   const [typed, setTyped] = useState('');
   const [newFind, setNewFind] = useState<string | null>(null);
+  const [side, setSide] = useState<Side>('S');
+  const onEventRef = useRef(onEvent);
+  const onReadyRef = useRef(onReady);
+  useEffect(() => { onEventRef.current = onEvent; onReadyRef.current = onReady; });
 
   useEffect(() => { settingsRef.current = settings; }, [settings]);
 
   useEffect(() => {
     if (!host.current) return;
     const engine = new DiceEngine(host.current, {
-      onRollStart: () => { setRolling(true); setResult(null); setTyped(''); setNewFind(null); try { speechSynthesis.cancel(); } catch { /* */ } },
+      onRollStart: (s) => { setSide(s); setRolling(true); setResult(null); setTyped(''); setNewFind(null); stopSpeaking(); onEventRef.current?.({ type: 'start', side: s }); },
       onResult: (r) => {
         setRolling(false);
         setResult(r);
@@ -34,15 +49,10 @@ export function DiceStage({ settings, onToggleSound, compact }: {
           const dex: string[] = prefStore.get('dex', []);
           if (!dex.includes(r.event.id)) { prefStore.set('dex', [...dex, r.event.id]); setNewFind(r.event.name); }
         }
-        if (r.narration && settingsRef.current.voice) {
-          try {
-            const u = new SpeechSynthesisUtterance(r.narration.replace(/[🎉]/g, ''));
-            u.lang = 'ko-KR'; u.rate = 1.05;
-            speechSynthesis.speak(u);
-          } catch { /* 미지원 */ }
-        }
+        if (r.narration && settingsRef.current.voice) void speak(r.narration);
+        onEventRef.current?.({ type: 'result', result: r });
       },
-      onHint: setHint,
+      onHint: (t) => { setHint(t); onEventRef.current?.({ type: 'hint', text: t }); },
       onFlash: (color, ms) => setFlash({ color, ms, k: Math.random() }),
       onGray: setGray,
     });
@@ -50,7 +60,8 @@ export function DiceStage({ settings, onToggleSound, compact }: {
     (window as unknown as { __monobankDice?: DiceEngine }).__monobankDice = engine;
     const forced = new URLSearchParams(window.location.search).get('event');
     if (forced) engine.force(forced);
-    return () => { engine.dispose(); engineRef.current = null; };
+    onReadyRef.current?.(engine);
+    return () => { onReadyRef.current?.(null); engine.dispose(); engineRef.current = null; stopSpeaking(); };
   }, []);
 
   useEffect(() => {
@@ -82,6 +93,8 @@ export function DiceStage({ settings, onToggleSound, compact }: {
           onAnimationEnd={() => setFlash(null)} />
       )}
 
+      <div className="pointer-events-none absolute inset-0" style={{ containerType: 'size' }}>
+      <Facing side={rotate ? side : 'S'}>
       {/* 결과 */}
       {result && !rolling && (
         <div className={`pointer-events-none absolute inset-x-0 top-4 flex flex-col items-center anim-pop ${compact ? 'top-2' : ''}`}>
@@ -116,7 +129,7 @@ export function DiceStage({ settings, onToggleSound, compact }: {
       {!result && !rolling && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           <div className="text-[44px]" style={{ animation: 'pulse 1.6s ease infinite' }}>🎲</div>
-          <div className="mt-2 text-[17px] font-bold text-ink-3">화면을 위로 밀거나 터치해서 던지세요</div>
+          <div className="mt-2 text-[17px] font-bold text-ink-3">{rotate ? '내 쪽에서 화면을 밀거나, 폰의 🎲 주사위로 던지세요' : '화면을 위로 밀거나 터치해서 던지세요'}</div>
           <div className="mt-1 text-[14px] text-sub">세게 밀수록 멀리 굴러가요</div>
         </div>
       )}
@@ -137,6 +150,9 @@ export function DiceStage({ settings, onToggleSound, compact }: {
           </div>
         </div>
       )}
+
+      </Facing>
+      </div>
 
       {onToggleSound && (
         <button onClick={onToggleSound} aria-label="소리"

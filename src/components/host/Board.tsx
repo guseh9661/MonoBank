@@ -1,22 +1,59 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { RoomData } from '@/lib/useRoom';
 import type { HostSession } from '@/lib/storage';
+import { prefStore } from '@/lib/storage';
 import type { Player, Tx } from '@/lib/types';
 import { formatGame, formatWon } from '@/lib/money';
-import { getCategory } from '@/lib/categories';
 import { COLORS } from '@/lib/colors';
 import { timeAgo } from '@/lib/time';
+import { describeForMe } from '@/lib/txText';
 import { Avatar } from '@/components/ui/Badge';
 import { HostMenu } from './HostMenu';
 import { loadDiceSettings, saveDiceSettings, DEFAULT_DICE_SETTINGS, type DiceSettings } from '@/dice/settings';
+import type { DiceEngine, Side } from '@/dice/engine';
+import type { StageEvent } from '@/components/dice/DiceStage';
+import { Facing } from '@/components/dice/sides';
 
 const DiceStage = dynamic(() => import('@/components/dice/DiceStage').then((m) => m.DiceStage), {
   ssr: false,
   loading: () => <div className="flex h-full items-center justify-center text-sub">주사위 준비 중…</div>,
 });
+
+/** 자리 번호(1~4) 기본 배치: 아래 → 왼쪽 → 위 → 오른쪽 (시계 방향) */
+const DEFAULT_SIDES: Side[] = ['S', 'W', 'N', 'E'];
+export const SIDE_LABEL: Record<Side, string> = { S: '아래', W: '왼쪽', N: '위', E: '오른쪽' };
+
+export type SeatMap = Record<string, Side>;
+
+/** 플레이어 → 앉은 방향. 저장된 배치가 없거나 어긋나면 자리 번호 순으로 채운다 */
+export function useSeatMap(roomId: string, players: Player[]) {
+  const [saved, setSaved] = useState<SeatMap>({});
+  useEffect(() => { setSaved(prefStore.get(`seats:${roomId}`, {})); }, [roomId]);
+  const map = useMemo(() => {
+    const m: SeatMap = {};
+    const used = new Set<Side>();
+    for (const p of players) if (saved[p.id] && !used.has(saved[p.id])) { m[p.id] = saved[p.id]; used.add(saved[p.id]); }
+    for (const p of players.slice().sort((a, b) => a.seat - b.seat)) {
+      if (m[p.id]) continue;
+      const s = [DEFAULT_SIDES[(p.seat - 1) % 4], ...DEFAULT_SIDES].find((x) => !used.has(x))!;
+      m[p.id] = s; used.add(s);
+    }
+    return m;
+  }, [players, saved]);
+  /** p 를 side 로 옮기고, 원래 거기 있던 사람과 자리를 바꾼다 */
+  const move = useCallback((pid: string, side: Side) => {
+    const next = { ...map };
+    const other = Object.keys(next).find((k) => next[k] === side);
+    if (other) next[other] = next[pid];
+    next[pid] = side;
+    setSaved(next);
+    prefStore.set(`seats:${roomId}`, next);
+  }, [map, roomId]);
+  return { map, move };
+}
 
 export function Board({ code, session, data }: { code: string; session: HostSession; data: RoomData }) {
   const [menu, setMenu] = useState(false);
@@ -27,14 +64,13 @@ export function Board({ code, session, data }: { code: string; session: HostSess
   const updateSettings = (s: DiceSettings) => { setSettings(s); saveDiceSettings(s); };
 
   const room = data.room!;
-  const ranked = useMemo(
-    () => data.players.slice().sort((a, b) => (data.balances.get(b.id) ?? 0) - (data.balances.get(a.id) ?? 0) || a.seat - b.seat),
-    [data.players, data.balances],
-  );
-  const feed = useMemo(
-    () => data.txs.filter((t) => t.status === 'completed' || t.status === 'cancelled').slice(-40).reverse(),
-    [data.txs],
-  );
+  const seats = useSeatMap(room.id, data.players);
+
+  const rank = useMemo(() => {
+    const sorted = data.players.slice().sort((a, b) => (data.balances.get(b.id) ?? 0) - (data.balances.get(a.id) ?? 0) || a.seat - b.seat);
+    return new Map(sorted.map((p, i) => [p.id, i + 1]));
+  }, [data.players, data.balances]);
+
   const vault = useMemo(() => {
     let out = 0, inn = 0;
     for (const t of data.txs) {
@@ -45,49 +81,102 @@ export function Board({ code, session, data }: { code: string; session: HostSess
     return { out, inn };
   }, [data.txs]);
 
+  // ---------- 폰에서 원격으로 주사위 던지기 ----------
+  const engine = useRef<DiceEngine | null>(null);
+  const thrower = useRef<string | null>(null);
+  const { send, listen } = data;
+  const seatsRef = useRef(seats.map);
+  useEffect(() => { seatsRef.current = seats.map; }, [seats.map]);
+
+  useEffect(() => {
+    const offThrow = listen('dice:throw', (p) => {
+      const by = String(p.by ?? '');
+      const e = engine.current;
+      if (!e) return;
+      const side = seatsRef.current[by] ?? 'S';
+      thrower.current = by || null;
+      const ok = e.rollFrom(side, {
+        dx: Number(p.dx) || 0, dy: Number(p.dy) || 0, dt: Number(p.dt) || 200, xn: Number(p.xn ?? 0.5),
+      });
+      if (!ok) send('dice:busy', { to: by });
+    });
+    const offTap = listen('dice:tap', (p) => engine.current?.remoteTap(p.die == null ? null : Number(p.die)));
+    const offAsk = listen('dice:ask', () => send('dice:idle', { busy: !!engine.current?.busy }));
+    return () => { offThrow(); offTap(); offAsk(); };
+  }, [listen, send]);
+
+  const onStage = useCallback((ev: StageEvent) => {
+    if (ev.type === 'start') {
+      // 태블릿에서 직접 던졌으면 그 자리에 앉은 사람으로 본다
+      const by = thrower.current ?? Object.keys(seatsRef.current).find((k) => seatsRef.current[k] === ev.side) ?? null;
+      thrower.current = null;
+      send('dice:start', { side: ev.side, by });
+    } else if (ev.type === 'result') {
+      const r = ev.result;
+      send('dice:result', {
+        dice: r.dice.map((d) => ({ face: d.face, tag: d.tag ?? null, ghost: !!d.ghost, zero: !!d.zero })),
+        sum: r.sum, doubles: r.doubles, bonus: r.bonus, narration: r.narration,
+        event: r.event ? { name: r.event.name, emoji: r.event.emoji } : null,
+      });
+    } else {
+      send('dice:hint', { text: ev.text });
+    }
+  }, [send]);
+
+  const bySide = useMemo(() => {
+    const m: Partial<Record<Side, Player>> = {};
+    for (const p of data.players) m[seats.map[p.id]] = p;
+    return m;
+  }, [data.players, seats.map]);
+
+  const panel = (side: Side) => {
+    const p = bySide[side];
+    return (
+      <div className="relative min-h-0 min-w-0" style={{ containerType: 'size' }}>
+        <Facing side={side} className="@container">
+          {p ? <PlayerPanel p={p} rank={rank.get(p.id) ?? 0} data={data} now={now}
+            banker={room.banker_id === p.id} online={data.online.has(p.id)} />
+            : <div className="flex h-full items-center justify-center rounded-[22px] border-2 border-dashed border-line text-[14px] text-sub">빈 자리</div>}
+        </Facing>
+      </div>
+    );
+  };
+
   return (
-    <main className="flex h-dvh flex-col gap-3 p-3 lg:grid lg:grid-cols-[minmax(360px,0.8fr)_1.2fr] lg:gap-4 lg:p-4">
-      <section className="flex min-h-0 flex-col gap-3 lg:h-full">
-        <header className="flex items-center gap-3 rounded-[24px] bg-white px-5 py-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue text-[20px]">🎩</div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-[17px] font-bold">
-              모노뱅크 객장
-              <span className={`h-2 w-2 rounded-full ${data.connected ? 'bg-green' : 'bg-red animate-pulse'}`} title={data.connected ? '연결됨' : '연결 끊김'} />
-            </div>
-            <div className="tnum truncate text-[13px] text-sub">방 {code} · 은행 지급 {formatGame(vault.out)} · 수납 {formatGame(vault.inn)}</div>
-          </div>
+    <main className="grid h-dvh gap-2 overflow-hidden p-2"
+      style={{
+        gridTemplateColumns: 'var(--t) minmax(0,1fr) var(--t)',
+        gridTemplateRows: 'var(--t) minmax(0,1fr) var(--t)',
+        ['--t' as string]: 'clamp(104px, 15vmin, 150px)',
+      }}>
+      <div className="col-span-3 grid">{panel('N')}</div>
+      {panel('W')}
+      <section className="relative min-h-0 overflow-hidden rounded-[28px] bg-white">
+        <DiceStage settings={settings} rotate onEvent={onStage} onReady={(e) => { engine.current = e; }}
+          onToggleSound={() => updateSettings({ ...settings, sound: !settings.sound })} />
+        <div className="absolute left-3 top-3 flex items-center gap-2">
           <button onClick={() => setMenu(true)} className="press flex h-10 w-10 items-center justify-center rounded-full bg-bg" aria-label="설정">
             <svg width="20" height="20" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2" fill="#4E5968" /><circle cx="12" cy="12" r="2" fill="#4E5968" /><circle cx="19" cy="12" r="2" fill="#4E5968" /></svg>
           </button>
-        </header>
-
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
-          {ranked.map((p, i) => (
-            <PlayerRow key={p.id} p={p} rank={i + 1} balance={data.balances.get(p.id) ?? 0}
-              banker={room.banker_id === p.id} online={data.online.has(p.id)} />
-          ))}
-        </div>
-
-        <div className="hidden min-h-0 flex-1 flex-col rounded-[24px] bg-white lg:flex">
-          <div className="px-5 pb-2 pt-4 text-[15px] font-bold">실시간 거래</div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-            {feed.length === 0 && <div className="py-10 text-center text-[14px] text-sub">아직 거래가 없어요</div>}
-            {feed.map((t) => <FeedItem key={t.id} t={t} m={data.playerById} now={now} />)}
+          <div className="tnum flex items-center gap-1.5 rounded-full bg-bg px-3 py-1.5 text-[12px] font-semibold text-sub">
+            <span className={`h-2 w-2 rounded-full ${data.connected ? 'bg-green' : 'bg-red animate-pulse'}`} />
+            방 {code} · 지급 {formatGame(vault.out)} · 수납 {formatGame(vault.inn)}
           </div>
         </div>
       </section>
+      {panel('E')}
+      <div className="col-span-3 grid">{panel('S')}</div>
 
-      <section className="relative min-h-[360px] flex-1 overflow-hidden rounded-[28px] bg-white lg:h-full">
-        <DiceStage settings={settings} onToggleSound={() => updateSettings({ ...settings, sound: !settings.sound })} />
-      </section>
-
-      <HostMenu open={menu} onClose={() => setMenu(false)} session={session} data={data} settings={settings} onSettings={updateSettings} />
+      <HostMenu open={menu} onClose={() => setMenu(false)} session={session} data={data} settings={settings} onSettings={updateSettings}
+        seats={seats.map} onMoveSeat={seats.move} />
     </main>
   );
 }
 
-function PlayerRow({ p, rank, balance, banker, online }: { p: Player; rank: number; balance: number; banker: boolean; online: boolean }) {
+function PlayerPanel({ p, rank, data, now, banker, online }: {
+  p: Player; rank: number; data: RoomData; now: number; banker: boolean; online: boolean;
+}) {
+  const balance = data.balances.get(p.id) ?? 0;
   const prev = useRef(balance);
   const [delta, setDelta] = useState<{ v: number; k: number } | null>(null);
   useEffect(() => {
@@ -95,27 +184,45 @@ function PlayerRow({ p, rank, balance, banker, online }: { p: Player; rank: numb
     prev.current = balance;
     if (d === 0) return;
     setDelta({ v: d, k: Date.now() });
-    const t = setTimeout(() => setDelta(null), 2400);
+    const t = setTimeout(() => setDelta(null), 2600);
     return () => clearTimeout(t);
   }, [balance]);
 
+  const recent = useMemo(() => {
+    const out: Tx[] = [];
+    for (let i = data.txs.length - 1; i >= 0 && out.length < 2; i--) {
+      const t = data.txs[i];
+      if ((t.status === 'completed' || t.status === 'cancelled') && (t.from_player === p.id || t.to_player === p.id)) out.push(t);
+    }
+    return out;
+  }, [data.txs, p.id]);
+
+  const color = p.color === 'Y' ? '#C99700' : COLORS[p.color].hex;
   return (
-    <div className="relative flex items-center gap-3 rounded-[22px] bg-white px-4 py-3.5 transition-all lg:px-5">
-      <div className="hidden w-5 text-center text-[15px] font-bold text-sub lg:block">{rank}</div>
-      <div className="relative">
-        <Avatar nickname={p.nickname} color={p.color} size={42} />
-        <span className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${online ? 'bg-green' : 'bg-[#D1D6DB]'}`} />
+    <div className="relative flex h-full items-center gap-4 overflow-hidden rounded-[22px] bg-white px-5"
+      style={{ boxShadow: `inset 0 -5px 0 ${COLORS[p.color].hex}` }}>
+      <div className="relative shrink-0">
+        <Avatar nickname={p.nickname} color={p.color} size={52} />
+        <span className={`absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-2 border-white ${online ? 'bg-green' : 'bg-[#D1D6DB]'}`} />
       </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1 text-[16px] font-bold">
-          <span style={{ color: p.color === 'Y' ? '#C99700' : COLORS[p.color].hex }}>{p.nickname}</span>
-          {banker && <span className="text-[14px]" title="은행장">👑</span>}
+      <div className="min-w-0 shrink-0">
+        <div className="flex items-center gap-1 text-[20px] font-bold leading-tight">
+          <span style={{ color }}>{p.nickname}</span>
+          {banker && <span className="text-[17px]" title="은행장">👑</span>}
         </div>
-        <div className="tnum text-[12px] text-sub">{formatGame(balance)}</div>
+        <div className="text-[13px] font-semibold text-sub">{rank === 1 ? '🥇 1위' : `${rank}위`}</div>
       </div>
-      <div key={balance} className="tnum text-right text-[18px] font-bold anim-pulse lg:text-[21px]">{formatWon(balance)}</div>
+      <div className="min-w-0 flex-1 text-right">
+        <div key={balance} className="tnum truncate text-[30px] font-extrabold leading-tight anim-pulse">{formatWon(balance)}</div>
+        <div className="tnum text-[14px] font-semibold text-sub">{formatGame(balance)}</div>
+      </div>
+      {recent.length > 0 && (
+        <div className="hidden w-[34%] min-w-0 shrink-0 border-l border-line pl-4 @min-[560px]:block">
+          {recent.map((t) => <MiniTx key={t.id} t={t} me={p.id} data={data} now={now} />)}
+        </div>
+      )}
       {delta && (
-        <div key={delta.k} className={`tnum pointer-events-none absolute right-4 -top-2 rounded-full px-2 py-0.5 text-[13px] font-bold anim-fade-up ${delta.v > 0 ? 'bg-blue-soft text-blue' : 'bg-[#FFEEEE] text-red'}`}>
+        <div key={delta.k} className={`tnum pointer-events-none absolute left-1/2 top-1.5 -translate-x-1/2 rounded-full px-3 py-0.5 text-[15px] font-bold anim-fade-up ${delta.v > 0 ? 'bg-blue-soft text-blue' : 'bg-[#FFEEEE] text-red'}`}>
           {delta.v > 0 ? '+' : ''}{formatWon(delta.v)}
         </div>
       )}
@@ -123,22 +230,16 @@ function PlayerRow({ p, rank, balance, banker, online }: { p: Player; rank: numb
   );
 }
 
-function FeedItem({ t, m, now }: { t: Tx; m: Map<string, Player>; now: number }) {
-  const cat = getCategory(t.category);
-  const from = t.from_player ? m.get(t.from_player) : null;
-  const to = t.to_player ? m.get(t.to_player) : null;
-  const Name = ({ p }: { p: Player | null | undefined }) =>
-    p ? <span className="font-bold" style={{ color: p.color === 'Y' ? '#C99700' : COLORS[p.color].hex }}>{p.nickname}</span>
-      : <span className="font-bold text-ink">은행</span>;
+function MiniTx({ t, me, data, now }: { t: Tx; me: string; data: RoomData; now: number }) {
+  const d = describeForMe(t, me, data.playerById);
   const cancelled = t.status === 'cancelled';
   return (
-    <div className={`flex items-center gap-3 rounded-2xl px-2 py-2.5 anim-slide-in ${cancelled ? 'opacity-50' : ''}`}>
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-bg text-[19px]">{cat.emoji}</span>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[15px]"><Name p={from} /> <span className="text-sub">→</span> <Name p={to} /></div>
-        <div className="text-[12px] text-sub">{cat.label} · {cancelled ? '취소됨' : timeAgo(t.resolved_at ?? t.created_at, now)}</div>
-      </div>
-      <div className={`tnum text-[15px] font-bold ${cancelled ? 'line-through' : ''}`}>{formatWon(t.amount)}</div>
+    <div className={`flex items-center gap-2 py-0.5 text-[13px] ${cancelled ? 'opacity-45' : ''}`}>
+      <span className="min-w-0 flex-1 truncate text-ink-3">{d.title}</span>
+      <span className={`tnum shrink-0 font-bold ${cancelled ? 'line-through' : d.incoming ? 'text-blue' : 'text-ink'}`}>
+        {d.incoming ? '+' : '-'}{formatWon(t.amount)}
+      </span>
+      <span className="shrink-0 text-[11px] text-sub">{timeAgo(t.resolved_at ?? t.created_at, now)}</span>
     </div>
   );
 }

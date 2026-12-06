@@ -16,6 +16,7 @@ import { Rejoin } from './Rejoin';
 import { Account } from './Account';
 import { BankTab } from './BankTab';
 import { Flow, type FlowMode } from './Flow';
+import { DicePad } from './DicePad';
 import { useNotifications } from './useNotifications';
 import { formatGame, formatWon } from '@/lib/money';
 import { Avatar } from '@/components/ui/Badge';
@@ -102,6 +103,7 @@ export function PlayerApp({ code }: { code: string }) {
 function Main({ data, me }: { data: ReturnType<typeof useRoom>; me: Me }) {
   const [tab, setTab] = useState<'account' | 'bank'>('account');
   const [flow, setFlow] = useState<FlowMode | null>(null);
+  const [dice, setDice] = useState(false);
   const player = data.playerById.get(me.playerId)!;
   const isBanker = data.room?.banker_id === me.playerId;
   const bankBadge = isBanker
@@ -112,6 +114,7 @@ function Main({ data, me }: { data: ReturnType<typeof useRoom>; me: Me }) {
     <div className="mx-auto min-h-dvh max-w-lg">
       <header className="sticky top-0 z-20 flex items-center gap-2 bg-bg/90 px-5 pb-3 pt-[max(14px,env(safe-area-inset-top))] backdrop-blur">
         <div className="flex-1 text-[19px] font-bold">모노뱅크</div>
+        <button onClick={() => setDice(true)} className="press flex h-9 items-center gap-1 rounded-full bg-white px-3 text-[14px] font-bold text-ink-3 shadow-sm" aria-label="주사위 던지기">🎲 주사위</button>
         {!data.connected && <span className="rounded-full bg-[#FFEEEE] px-2 py-1 text-[12px] font-semibold text-red">연결 중…</span>}
         <NameBadge nickname={player.nickname} color={player.color} crown={isBanker} />
       </header>
@@ -136,6 +139,7 @@ function Main({ data, me }: { data: ReturnType<typeof useRoom>; me: Me }) {
         </nav>
       )}
 
+      {dice && <DicePad data={data} meId={me.playerId} onClose={() => setDice(false)} />}
       {flow && <Flow mode={flow} data={data} meId={me.playerId} token={me.token} onClose={() => setFlow(null)} />}
     </div>
   );

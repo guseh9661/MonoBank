@@ -2,6 +2,7 @@
 
 import type { Player, Tx } from '@/lib/types';
 import { describeForMe } from '@/lib/txText';
+import { catSuffix } from '@/lib/categories';
 import { formatGame, formatWon } from '@/lib/money';
 import { timeAgo } from '@/lib/time';
 import { EmojiCircle } from '@/components/ui/Badge';
@@ -14,7 +15,7 @@ export function TxRow({ t, me, m, now }: { t: Tx; me: string; m: Map<string, Pla
       <EmojiCircle emoji={d.cat.emoji} size={42} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-[16px] font-semibold">{d.title}</div>
-        <div className="text-[13px] text-sub">{d.cat.label} · {cancelled ? '취소됨' : timeAgo(t.resolved_at ?? t.created_at, now)}</div>
+        <div className="text-[13px] text-sub">{catSuffix(t.category)}{cancelled ? '취소됨' : timeAgo(t.resolved_at ?? t.created_at, now)}</div>
       </div>
       <div className="text-right">
         <div className={`tnum text-[16px] font-bold ${cancelled ? 'line-through' : d.incoming ? 'text-blue' : 'text-ink'}`}>

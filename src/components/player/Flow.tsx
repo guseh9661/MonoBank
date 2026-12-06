@@ -4,7 +4,6 @@ import { useState } from 'react';
 import type { RoomData } from '@/lib/useRoom';
 import type { Player } from '@/lib/types';
 import { api } from '@/lib/api';
-import { categoriesFor, type Direction } from '@/lib/categories';
 import { formatGame, formatWon } from '@/lib/money';
 import { Screen } from '@/components/ui/Screen';
 import { Avatar } from '@/components/ui/Badge';
@@ -25,7 +24,6 @@ export function Flow({ mode, data, meId, token, onClose }: {
   const [step, setStep] = useState<'target' | 'amount' | 'confirm' | 'done'>('target');
   const [target, setTarget] = useState<Target | null>(null);
   const [amount, setAmount] = useState(0);
-  const [category, setCategory] = useState('etc');
   const [busy, setBusy] = useState(false);
   const toast = useToast();
 
@@ -35,19 +33,12 @@ export function Flow({ mode, data, meId, token, onClose }: {
   const candidates = isBankMode ? data.players : others;
   const nOthers = others.length;
 
-  const dir: Direction =
-    mode === 'bankPay' ? 'fromBank'
-      : mode === 'bankCharge' ? 'toBank'
-        : target?.kind === 'bank' ? (mode === 'send' ? 'toBank' : 'fromBank') : 'p2p';
-  const cats = categoriesFor(dir);
+  // 분류는 월급(💰 월급 받기 버튼)만 따로 두고 나머지는 모두 'etc'
+  const category = 'etc';
 
   const name = (t: Target | null) => (!t ? '' : t.kind === 'bank' ? '은행' : t.kind === 'all' ? '모두' : t.p.nickname);
   const chooseTarget = (t: Target) => {
     setTarget(t);
-    const d: Direction = mode === 'bankPay' ? 'fromBank' : mode === 'bankCharge' ? 'toBank'
-      : t.kind === 'bank' ? (mode === 'send' ? 'toBank' : 'fromBank') : 'p2p';
-    const def = d === 'p2p' ? 'rent' : d === 'toBank' ? 'property' : 'event';
-    setCategory(categoriesFor(d).some((c) => c.id === def) ? def : 'etc');
     setStep('amount');
   };
 
@@ -151,17 +142,6 @@ export function Flow({ mode, data, meId, token, onClose }: {
           {mode === 'bankCharge' && (
             <div className="mt-3 rounded-xl bg-bg px-4 py-2 text-[14px] text-ink-3">{name(target)}님이 승인하면 금고로 들어와요</div>
           )}
-        </div>
-        <div className="mt-10 px-6">
-          <div className="mb-3 text-[14px] font-semibold text-ink-3">분류</div>
-          <div className="flex flex-wrap gap-2">
-            {cats.map((c) => (
-              <button key={c.id} onClick={() => setCategory(c.id)}
-                className={`press h-10 rounded-full px-4 text-[15px] font-semibold ${category === c.id ? 'bg-ink text-white' : 'bg-bg text-ink-3'}`}>
-                {c.emoji} {c.label}
-              </button>
-            ))}
-          </div>
         </div>
       </Screen>
     );

@@ -40,8 +40,13 @@ export interface RollResult {
   narration: string | null;
 }
 
+/** 태블릿을 가운데 두고 앉은 방향. S=화면 아래쪽, N=위쪽, W=왼쪽, E=오른쪽 */
+export type Side = 'S' | 'E' | 'N' | 'W';
+/** 던진 사람 기준 스와이프. dy<0 이 앞(상대 쪽), xn 은 0~1 사이 가로 위치 */
+export interface LocalSwipe { dx: number; dy: number; dt: number; xn: number }
+
 export interface EngineCallbacks {
-  onRollStart: () => void;
+  onRollStart: (side: Side) => void;
   onResult: (r: RollResult) => void;
   onHint: (text: string | null) => void;
   onFlash: (color: string, ms: number) => void;
@@ -49,6 +54,16 @@ export interface EngineCallbacks {
 }
 
 export interface Swipe { dx: number; dy: number; dt: number; x: number; y: number }
+
+/** 화면 스와이프(dx,dy)를 그 자리에 앉은 사람 기준으로 바꾼다 */
+function toLocal(side: Side, dx: number, dy: number) {
+  switch (side) {
+    case 'N': return { dx: -dx, dy: -dy };
+    case 'W': return { dx: dy, dy: -dx };
+    case 'E': return { dx: -dy, dy: dx };
+    default: return { dx, dy };
+  }
+}
 type Updater = (dt: number, now: number) => boolean | void;
 
 const geoCache = new Map<number, THREE.BufferGeometry>();
@@ -92,6 +107,9 @@ export class DiceEngine {
   private lastEvent: string | null = null;
   private tapHandler: ((d: Die | null) => void) | null = null;
   private down: { x: number; y: number; t: number } | null = null;
+  /** 이번 굴림을 던진 자리와 던진 사람 기준 스와이프 */
+  side: Side = 'S';
+  private local: LocalSwipe | null = null;
   private ro: ResizeObserver;
   private raycaster = new THREE.Raycaster();
   private disposed = false;
@@ -411,35 +429,60 @@ export class DiceEngine {
     return new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3));
   }
 
-  throwDice(list: Die[], swipe?: Swipe | null, power = 1) {
-    let x0 = (Math.random() - 0.5) * 3;
-    if (swipe) {
-      const rect = this.renderer.domElement.getBoundingClientRect();
-      const ndc = new THREE.Vector2(((swipe.x - rect.left) / rect.width) * 2 - 1, 0);
-      this.raycaster.setFromCamera(ndc, this.camera);
-      const p = new THREE.Vector3();
-      if (this.raycaster.ray.intersectPlane(new THREE.Plane(UP, 0), p)) x0 = p.x;
-    }
-    let dir = new THREE.Vector3((Math.random() - 0.5) * 0.5, 0, -1);
+  /**
+   * 주사위를 던진다. 던지는 자리(this.side)의 가장자리에서 반대편을 향해 던지고,
+   * this.local(던진 사람 기준 스와이프)이 있으면 방향과 세기를 따른다.
+   * swipe 인자는 예전 호환용으로 무시하고 this.local 만 쓴다.
+   */
+  throwDice(list: Die[], _swipe?: Swipe | null, power = 1) {
+    const side = this.side;
+    const sw = this.local;
+    const { minX, maxX, minZ, maxZ } = this.arena;
+    const halfEdge = side === 'S' || side === 'N' ? (maxX - minX) / 2 : (maxZ - minZ) / 2;
+    // 던진 사람 기준: lat = 오른쪽(+), fwd = 앞(+)
+    let u = (Math.random() - 0.5) * 3;
+    if (sw) u = (THREE.MathUtils.clamp(sw.xn, 0, 1) - 0.5) * 2 * (halfEdge - 1.2);
+    let lat = (Math.random() - 0.5) * 0.5, fwd = 1;
     let strength = 1;
-    if (swipe && Math.hypot(swipe.dx, swipe.dy) > 25 && swipe.dy < 0) {
-      dir = new THREE.Vector3(swipe.dx, 0, swipe.dy);
-      const speed = Math.hypot(swipe.dx, swipe.dy) / Math.max(40, swipe.dt);
+    if (sw && Math.hypot(sw.dx, sw.dy) > 25 && sw.dy < 0) {
+      lat = sw.dx; fwd = -sw.dy;
+      const speed = Math.hypot(sw.dx, sw.dy) / Math.max(40, sw.dt);
       strength = THREE.MathUtils.clamp(speed * 0.8, 0.75, 1.6);
     }
-    dir.normalize();
-    if (dir.z > -0.45) { dir.z = -0.45; dir.normalize(); }
+    const len = Math.hypot(lat, fwd) || 1;
+    lat /= len; fwd /= len;
+    if (fwd < 0.45) { fwd = 0.45; const l = Math.hypot(lat, fwd); lat /= l; fwd /= l; }
+    // 자리별 좌표 변환 (위에서 내려다본 화면에서 -z 가 위쪽)
+    const toWorld = (l: number, f: number) => {
+      switch (side) {
+        case 'N': return new THREE.Vector3(-l, 0, f);
+        case 'W': return new THREE.Vector3(f, 0, l);
+        case 'E': return new THREE.Vector3(-f, 0, -l);
+        default: return new THREE.Vector3(l, 0, -f);
+      }
+    };
+    const startAt = (l: number, inset: number) => {
+      l = THREE.MathUtils.clamp(l, -halfEdge + 1, halfEdge - 1);
+      switch (side) {
+        case 'N': return new THREE.Vector3(-l, 0, minZ + inset);
+        case 'W': return new THREE.Vector3(minX + inset, 0, l);
+        case 'E': return new THREE.Vector3(maxX - inset, 0, -l);
+        default: return new THREE.Vector3(l, 0, maxZ - inset);
+      }
+    };
+    const dir = toWorld(lat, fwd);
     const n = list.length;
     list.forEach((d, i) => {
       const off = (i - (n - 1) / 2) * 1.4 * Math.max(1, d.size * 0.8);
-      const p = new THREE.Vector3(
-        THREE.MathUtils.clamp(x0 + off, this.arena.minX + 1, this.arena.maxX - 1),
-        1.6 + d.size * 0.6 + i * 0.25, this.arena.maxZ - 0.6 - d.size * 0.3);
+      const p = startAt(u + off, 0.6 + d.size * 0.3);
+      p.y = 1.6 + d.size * 0.6 + i * 0.25;
       d.start.copy(p);
       d.mesh.position.copy(p);
       d.mesh.quaternion.copy(this.randomQuat());
       const sp = (5 + Math.random() * 2) * strength * power;
-      const v = dir.clone().multiplyScalar(sp).add(new THREE.Vector3((Math.random() - 0.5) * 2, 2.5 + Math.random() * 2.5, 0));
+      const v = dir.clone().multiplyScalar(sp)
+        .add(toWorld((Math.random() - 0.5) * 2, 0))
+        .add(new THREE.Vector3(0, 2.5 + Math.random() * 2.5, 0));
       const a = new THREE.Vector3((Math.random() - 0.5) * 36, (Math.random() - 0.5) * 36, (Math.random() - 0.5) * 36);
       this.release(d, v, a);
     });
@@ -508,11 +551,44 @@ export class DiceEngine {
     this.timeScale = 1;
   }
 
-  async roll(swipe?: Swipe | null) {
+  /** 원격(폰)에서 던지기. 굴리는 중이면 false */
+  rollFrom(side: Side, local: LocalSwipe | null): boolean {
+    if (this.busy || this.disposed) return false;
+    this.side = side;
+    this.local = local;
+    void this.roll(null, true);
+    return true;
+  }
+
+  /** 원격 터치 (참여형 이벤트). dieIndex 가 있으면 그 주사위를 누른 것으로 처리 */
+  remoteTap(dieIndex?: number | null) {
+    if (!this.tapHandler) return;
+    const list = this.liveDice().filter((d) => !d.ghost);
+    this.tapHandler(dieIndex == null ? null : list[dieIndex] ?? null);
+  }
+
+  get interactive() { return !!this.tapHandler; }
+
+  async roll(swipe?: Swipe | null, keepSide = false) {
     if (this.busy || this.disposed) return;
+    if (!keepSide) {
+      this.side = 'S';
+      this.local = null;
+      if (swipe) {
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        const fx = (swipe.x - rect.left) / Math.max(1, rect.width);
+        const fy = (swipe.y - rect.top) / Math.max(1, rect.height);
+        // 가장 가까운 가장자리 쪽에 앉은 사람이 던졌다고 본다
+        const dist: [Side, number][] = [['S', 1 - fy], ['N', fy], ['W', fx], ['E', 1 - fx]];
+        this.side = dist.sort((p, q) => p[1] - q[1])[0][0];
+        const l = toLocal(this.side, swipe.dx, swipe.dy);
+        const xn = this.side === 'S' ? fx : this.side === 'N' ? 1 - fx : this.side === 'W' ? fy : 1 - fy;
+        this.local = { dx: l.dx, dy: l.dy, dt: swipe.dt, xn };
+      }
+    }
     this.busy = true;
     this.sound.unlock();
-    this.cb.onRollStart();
+    this.cb.onRollStart(this.side);
     this.clearRound();
     const ev = this.pickEvent();
     const meta = ev ? EVENT_CATALOG.find((e) => e.id === ev.id) ?? null : null;

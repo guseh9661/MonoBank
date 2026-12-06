@@ -26,6 +26,10 @@ export interface RoomData {
   refresh: () => Promise<void>;
   balances: Map<string, number>;
   playerById: Map<string, Player>;
+  /** 방 채널로 일회성 메시지(주사위 원격 조작 등)를 보낸다. DB 에 남지 않음 */
+  send: (event: string, payload: Record<string, unknown>) => void;
+  /** 방 채널 메시지 구독. 해제 함수를 돌려준다 */
+  listen: (event: string, cb: (payload: Record<string, unknown>) => void) => () => void;
 }
 
 /**
@@ -42,6 +46,7 @@ export function useRoom(roomId: string | null, presenceKey: string | null): Room
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
   const chRef = useRef<RealtimeChannel | null>(null);
+  const listeners = useRef(new Map<string, Set<(p: Record<string, unknown>) => void>>());
 
   const refresh = useCallback(async () => {
     if (!roomId) return;
@@ -65,7 +70,10 @@ export function useRoom(roomId: string | null, presenceKey: string | null): Room
     refresh();
     const client = sb();
     const ch = client.channel(`room:${roomId}`, {
-      config: { presence: { key: presenceKey ?? `watch-${Math.random().toString(36).slice(2)}` } },
+      config: {
+        presence: { key: presenceKey ?? `watch-${Math.random().toString(36).slice(2)}` },
+        broadcast: { self: false },
+      },
     });
     const f = `room_id=eq.${roomId}`;
     ch.on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` }, (p) => {
@@ -87,6 +95,10 @@ export function useRoom(roomId: string | null, presenceKey: string | null): Room
         if (p.eventType === 'DELETE') return;
         const r = p.new as RejoinRequest;
         setRejoins((l) => (r.status === 'pending' ? upsert(l, r) : l.filter((x) => x.id !== r.id)));
+      })
+      .on('broadcast', { event: '*' }, (msg) => {
+        const set = listeners.current.get(msg.event);
+        if (set) for (const cb of set) cb((msg.payload ?? {}) as Record<string, unknown>);
       })
       .on('presence', { event: 'sync' }, () => {
         setOnline(new Set(Object.keys(ch.presenceState())));
@@ -133,7 +145,17 @@ export function useRoom(roomId: string | null, presenceKey: string | null): Room
 
   const playerById = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
 
+  const send = useCallback((event: string, payload: Record<string, unknown>) => {
+    chRef.current?.send({ type: 'broadcast', event, payload });
+  }, []);
+  const listen = useCallback((event: string, cb: (p: Record<string, unknown>) => void) => {
+    const m = listeners.current;
+    if (!m.has(event)) m.set(event, new Set());
+    m.get(event)!.add(cb);
+    return () => { m.get(event)?.delete(cb); };
+  }, []);
+
   return {
-    room, players, txs: txsSorted, rejoins, online, loading, error, connected, refresh, balances, playerById,
+    room, players, txs: txsSorted, rejoins, online, loading, error, connected, refresh, balances, playerById, send, listen,
   };
 }

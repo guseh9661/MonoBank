@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { RoomData } from '@/lib/useRoom';
 import type { Tx } from '@/lib/types';
 import { api } from '@/lib/api';
-import { getCategory } from '@/lib/categories';
+import { getCategory, catSuffix } from '@/lib/categories';
 import { formatGame, formatWon } from '@/lib/money';
 import { nameOf } from '@/lib/txText';
 import { Avatar } from '@/components/ui/Badge';
@@ -84,7 +84,7 @@ export function Account({ data, meId, token, openFlow }: {
               <span className="text-[20px]">{getCategory(t.category).emoji}</span>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[15px] font-semibold">{nameOf(t.from_player, data.playerById)}{t.from_player ? '님' : ''}에게 요청 중</div>
-                <div className="tnum text-[13px] text-sub">{formatWon(t.amount)} · {getCategory(t.category).label}</div>
+                <div className="tnum text-[13px] text-sub">{catSuffix(t.category)}{formatWon(t.amount)}</div>
               </div>
               <button disabled={busyId === t.id} onClick={() => act(t.id, () => api.cancel(token, t.id), '요청을 취소했어요')}
                 className="press h-9 rounded-lg bg-bg px-3 text-[14px] font-semibold text-ink-3">취소</button>
@@ -119,7 +119,7 @@ export function RequestCard({ t, data, busy, onAccept, onReject, payLabel }: {
           <div className="text-[15px] font-semibold leading-snug">
             {requester?.nickname ?? '은행'}님이 {toBank && t.from_player ? '은행 금고로 ' : ''}<span className="tnum">{formatWon(t.amount)}</span>을 요청했어요
           </div>
-          <div className="tnum text-[13px] text-sub">{cat.emoji} {cat.label} · {formatGame(t.amount)}</div>
+          <div className="tnum text-[13px] text-sub">{cat.label && `${cat.emoji} ${cat.label} · `}{formatGame(t.amount)}</div>
         </div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
