@@ -29,7 +29,6 @@ export function DiceStage({ settings, onToggleSound, compact, rotate, onEvent, o
   const [flash, setFlash] = useState<{ color: string; ms: number; k: number } | null>(null);
   const [gray, setGray] = useState(false);
   const [typed, setTyped] = useState('');
-  const [side, setSide] = useState<Side>('S');
   const onEventRef = useRef(onEvent);
   const onReadyRef = useRef(onReady);
   useEffect(() => { onEventRef.current = onEvent; onReadyRef.current = onReady; });
@@ -39,7 +38,7 @@ export function DiceStage({ settings, onToggleSound, compact, rotate, onEvent, o
   useEffect(() => {
     if (!host.current) return;
     const engine = new DiceEngine(host.current, {
-      onRollStart: (s) => { setSide(s); setRolling(true); setResult(null); setTyped(''); stopSpeaking(); onEventRef.current?.({ type: 'start', side: s }); },
+      onRollStart: (s) => { setRolling(true); setResult(null); setTyped(''); stopSpeaking(); onEventRef.current?.({ type: 'start', side: s }); },
       onResult: (r) => {
         setRolling(false);
         setResult(r);
@@ -93,7 +92,7 @@ export function DiceStage({ settings, onToggleSound, compact, rotate, onEvent, o
           )}
           {(['S', 'W', 'N', 'E'] as Side[]).map((sd) => (
             <Facing key={sd} side={sd}>
-              <EdgeCaption result={rolling ? null : result} typed={typed} hint={hint} thrower={sd === side} idle={!result && !rolling} />
+              <EdgeCaption result={rolling ? null : result} typed={typed} hint={hint} idle={!result && !rolling} />
             </Facing>
           ))}
         </div>
@@ -173,8 +172,8 @@ export function DiceStage({ settings, onToggleSound, compact, rotate, onEvent, o
  * 태블릿 전광판용: 각 자리 가장자리 쪽에 그 사람을 향한 작은 결과·자막.
  * 네 방향에 같은 내용을 띄워서 누구나 자기 쪽에서 읽을 수 있게 한다.
  */
-function EdgeCaption({ result, typed, hint, thrower, idle }: {
-  result: RollResult | null; typed: string; hint: string | null; thrower: boolean; idle: boolean;
+function EdgeCaption({ result, typed, hint, idle }: {
+  result: RollResult | null; typed: string; hint: string | null; idle: boolean;
 }) {
   return (
     <div className="absolute inset-x-0 bottom-2.5 flex flex-col items-center gap-1.5 px-14">
@@ -188,7 +187,6 @@ function EdgeCaption({ result, typed, hint, thrower, idle }: {
             <span className="text-[20px] leading-none">{result.dice.map((d) => PIP_EMOJI[d.face]).join('')}</span>
             <span className="tnum text-[24px] font-extrabold leading-none">{result.sum}</span>
             {result.doubles && <span className="rounded-full bg-[#FF9500] px-2 py-0.5 text-[11px] font-black">DOUBLE</span>}
-            {thrower && <span className="text-[11px] font-semibold text-white/50">내 굴림</span>}
           </div>
           {result.narration && (
             <div className="min-w-0 border-l border-white/20 pl-2.5 text-[12.5px] font-semibold leading-snug">

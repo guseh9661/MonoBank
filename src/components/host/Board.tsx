@@ -75,6 +75,8 @@ export function Board({ code, session, data }: { code: string; session: HostSess
   // ---------- 폰에서 원격으로 주사위 던지기 ----------
   const engine = useRef<DiceEngine | null>(null);
   const thrower = useRef<string | null>(null);
+  /** 폰으로 굴린 사람 (전광판 강조). 태블릿에서 직접 굴리면 누구인지 따지지 않는다 */
+  const [roller, setRoller] = useState<{ id: string; rolling: boolean } | null>(null);
   const { send, listen } = data;
   const seatsRef = useRef(seats.map);
   useEffect(() => { seatsRef.current = seats.map; }, [seats.map]);
@@ -98,11 +100,12 @@ export function Board({ code, session, data }: { code: string; session: HostSess
 
   const onStage = useCallback((ev: StageEvent) => {
     if (ev.type === 'start') {
-      // 태블릿에서 직접 던졌으면 그 자리에 앉은 사람으로 본다
-      const by = thrower.current ?? Object.keys(seatsRef.current).find((k) => seatsRef.current[k] === ev.side) ?? null;
+      const by = thrower.current;
       thrower.current = null;
+      setRoller(by ? { id: by, rolling: true } : null);
       send('dice:start', { side: ev.side, by });
     } else if (ev.type === 'result') {
+      setRoller((x) => (x ? { ...x, rolling: false } : x));
       const r = ev.result;
       send('dice:result', {
         dice: r.dice.map((d) => ({ face: d.face, tag: d.tag ?? null, ghost: !!d.ghost, zero: !!d.zero })),
@@ -126,6 +129,7 @@ export function Board({ code, session, data }: { code: string; session: HostSess
       <div className="relative min-h-0 min-w-0" style={{ containerType: 'size' }}>
         <Facing side={side} className="@container">
           {p ? <PlayerPanel p={p} rank={rank.get(p.id) ?? 0} data={data} now={now}
+            roller={roller?.id === p.id ? (roller.rolling ? 'rolling' : 'done') : null}
             banker={room.banker_id === p.id} online={data.online.has(p.id)} />
             : <div className="flex h-full items-center justify-center rounded-[22px] border-2 border-dashed border-line text-[14px] text-sub">빈 자리</div>}
         </Facing>
@@ -164,8 +168,10 @@ export function Board({ code, session, data }: { code: string; session: HostSess
   );
 }
 
-function PlayerPanel({ p, rank, data, now, banker, online }: {
+function PlayerPanel({ p, rank, data, now, banker, online, roller }: {
   p: Player; rank: number; data: RoomData; now: number; banker: boolean; online: boolean;
+  /** 이 사람이 폰으로 주사위를 굴렸으면 강조 */
+  roller: 'rolling' | 'done' | null;
 }) {
   const balance = data.balances.get(p.id) ?? 0;
   const prev = useRef(balance);
@@ -190,8 +196,16 @@ function PlayerPanel({ p, rank, data, now, banker, online }: {
 
   const color = p.color === 'Y' ? '#C99700' : COLORS[p.color].hex;
   return (
-    <div className="relative flex h-full items-center gap-4 overflow-hidden rounded-[22px] bg-white px-5"
-      style={{ boxShadow: `inset 0 -5px 0 ${COLORS[p.color].hex}` }}>
+    <div className="relative flex h-full items-center gap-4 overflow-hidden rounded-[22px] px-5 transition-[background-color,box-shadow] duration-300"
+      style={{
+        background: roller ? COLORS[p.color].soft : '#fff',
+        boxShadow: roller
+          ? `inset 0 0 0 4px ${COLORS[p.color].hex}, inset 0 -8px 0 ${COLORS[p.color].hex}`
+          : `inset 0 -5px 0 ${COLORS[p.color].hex}`,
+      }}>
+      {roller && (
+        <span className="absolute right-3 top-2 text-[22px]" style={roller === 'rolling' ? { animation: 'pulse .7s ease infinite' } : undefined}>🎲</span>
+      )}
       <div className="relative shrink-0">
         <Avatar nickname={p.nickname} color={p.color} size={52} />
         <span className={`absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-2 border-white ${online ? 'bg-green' : 'bg-[#D1D6DB]'}`} />
