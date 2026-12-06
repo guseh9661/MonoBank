@@ -16,7 +16,6 @@ import { Rejoin } from './Rejoin';
 import { Account } from './Account';
 import { BankTab } from './BankTab';
 import { Flow, type FlowMode } from './Flow';
-import { DicePad } from './DicePad';
 import { useNotifications } from './useNotifications';
 import { formatGame, formatWon } from '@/lib/money';
 import { Avatar } from '@/components/ui/Badge';
@@ -103,7 +102,6 @@ export function PlayerApp({ code }: { code: string }) {
 function Main({ data, me }: { data: ReturnType<typeof useRoom>; me: Me }) {
   const [tab, setTab] = useState<'account' | 'bank'>('account');
   const [flow, setFlow] = useState<FlowMode | null>(null);
-  const [dice, setDice] = useState(false);
   const player = data.playerById.get(me.playerId)!;
   const isBanker = data.room?.banker_id === me.playerId;
   const bankBadge = isBanker
@@ -111,22 +109,21 @@ function Main({ data, me }: { data: ReturnType<typeof useRoom>; me: Me }) {
   useEffect(() => { if (!isBanker) setTab('account'); }, [isBanker]);
 
   return (
-    <div className="mx-auto min-h-dvh max-w-lg">
-      <header className="sticky top-0 z-20 flex items-center gap-2 bg-bg/90 px-5 pb-3 pt-[max(14px,env(safe-area-inset-top))] backdrop-blur">
+    <div className="mx-auto flex h-dvh max-w-lg flex-col overflow-hidden">
+      <header className="flex shrink-0 items-center gap-2 px-5 pb-2.5 pt-[max(12px,env(safe-area-inset-top))]">
         <div className="flex-1 text-[19px] font-bold">모노뱅크</div>
-        <button onClick={() => setDice(true)} className="press flex h-9 items-center gap-1 rounded-full bg-white px-3 text-[14px] font-bold text-ink-3 shadow-sm" aria-label="주사위 던지기">🎲 주사위</button>
         {!data.connected && <span className="rounded-full bg-[#FFEEEE] px-2 py-1 text-[12px] font-semibold text-red">연결 중…</span>}
         <NameBadge nickname={player.nickname} color={player.color} crown={isBanker} />
       </header>
 
-      <div className={isBanker ? 'pb-28' : 'pb-6'}>
+      <div className={`min-h-0 flex-1 ${tab === 'bank' ? 'overflow-y-auto' : ''} ${isBanker ? '' : 'safe-bottom'}`}>
         {tab === 'account'
           ? <Account data={data} meId={me.playerId} token={me.token} openFlow={setFlow} />
           : <BankTab data={data} meId={me.playerId} token={me.token} openFlow={setFlow} />}
       </div>
 
       {isBanker && (
-        <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-lg border-t border-line bg-white/95 backdrop-blur safe-bottom">
+        <nav className="flex shrink-0 border-t border-line bg-white/95 backdrop-blur safe-bottom">
           {([['account', '내 계좌', '💳'], ['bank', '은행', '🏦']] as const).map(([k, label, emoji]) => (
             <button key={k} onClick={() => setTab(k)} className="relative flex flex-1 flex-col items-center gap-0.5 pt-2.5">
               <span className={`text-[22px] ${tab === k ? '' : 'grayscale opacity-50'}`}>{emoji}</span>
@@ -139,7 +136,6 @@ function Main({ data, me }: { data: ReturnType<typeof useRoom>; me: Me }) {
         </nav>
       )}
 
-      {dice && <DicePad data={data} meId={me.playerId} onClose={() => setDice(false)} />}
       {flow && <Flow mode={flow} data={data} meId={me.playerId} token={me.token} onClose={() => setFlow(null)} />}
     </div>
   );
@@ -148,7 +144,7 @@ function Main({ data, me }: { data: ReturnType<typeof useRoom>; me: Me }) {
 function EndedView({ data }: { data: ReturnType<typeof useRoom> }) {
   const ranked = data.players.slice().sort((a, b) => (data.balances.get(b.id) ?? 0) - (data.balances.get(a.id) ?? 0));
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 safe-bottom">
+    <main className="mx-auto flex h-dvh overflow-hidden max-w-md flex-col justify-center px-5 safe-bottom">
       <div className="text-center"><div className="text-[52px] anim-pop">🏆</div><h1 className="mt-2 text-[24px] font-bold">게임이 끝났어요</h1></div>
       <div className="mt-6 space-y-2">
         {ranked.map((p, i) => (

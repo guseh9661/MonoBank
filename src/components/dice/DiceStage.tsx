@@ -5,7 +5,6 @@ import { DiceEngine, type RollResult, type Side } from '@/dice/engine';
 import { speak, stopSpeaking } from '@/lib/speak';
 import { Facing } from './sides';
 import type { DiceSettings } from '@/dice/settings';
-import { prefStore } from '@/lib/storage';
 
 const PIP_EMOJI = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
@@ -30,7 +29,6 @@ export function DiceStage({ settings, onToggleSound, compact, rotate, onEvent, o
   const [flash, setFlash] = useState<{ color: string; ms: number; k: number } | null>(null);
   const [gray, setGray] = useState(false);
   const [typed, setTyped] = useState('');
-  const [newFind, setNewFind] = useState<string | null>(null);
   const [side, setSide] = useState<Side>('S');
   const onEventRef = useRef(onEvent);
   const onReadyRef = useRef(onReady);
@@ -41,14 +39,10 @@ export function DiceStage({ settings, onToggleSound, compact, rotate, onEvent, o
   useEffect(() => {
     if (!host.current) return;
     const engine = new DiceEngine(host.current, {
-      onRollStart: (s) => { setSide(s); setRolling(true); setResult(null); setTyped(''); setNewFind(null); stopSpeaking(); onEventRef.current?.({ type: 'start', side: s }); },
+      onRollStart: (s) => { setSide(s); setRolling(true); setResult(null); setTyped(''); stopSpeaking(); onEventRef.current?.({ type: 'start', side: s }); },
       onResult: (r) => {
         setRolling(false);
         setResult(r);
-        if (r.event) {
-          const dex: string[] = prefStore.get('dex', []);
-          if (!dex.includes(r.event.id)) { prefStore.set('dex', [...dex, r.event.id]); setNewFind(r.event.name); }
-        }
         if (r.narration && settingsRef.current.voice) void speak(r.narration);
         onEventRef.current?.({ type: 'result', result: r });
       },
@@ -80,7 +74,6 @@ export function DiceStage({ settings, onToggleSound, compact, rotate, onEvent, o
     return () => clearInterval(t);
   }, [result]);
 
-  const snake = result?.doubles && result.dice.find((d) => !d.ghost)?.face === 1;
   const boxcars = result?.doubles && result.dice.find((d) => !d.ghost)?.face === 6;
 
   return (
@@ -93,8 +86,22 @@ export function DiceStage({ settings, onToggleSound, compact, rotate, onEvent, o
           onAnimationEnd={() => setFlash(null)} />
       )}
 
+      {rotate && (
+        <div className="pointer-events-none absolute inset-0" style={{ containerType: 'size' }}>
+          {!result && !rolling && (
+            <div className="absolute inset-0 flex items-center justify-center text-[44px]" style={{ animation: 'pulse 1.6s ease infinite' }}>🎲</div>
+          )}
+          {(['S', 'W', 'N', 'E'] as Side[]).map((sd) => (
+            <Facing key={sd} side={sd}>
+              <EdgeCaption result={rolling ? null : result} typed={typed} hint={hint} thrower={sd === side} idle={!result && !rolling} />
+            </Facing>
+          ))}
+        </div>
+      )}
+
+      {!rotate && (
       <div className="pointer-events-none absolute inset-0" style={{ containerType: 'size' }}>
-      <Facing side={rotate ? side : 'S'}>
+      <Facing side="S">
       {/* 결과 */}
       {result && !rolling && (
         <div className={`pointer-events-none absolute inset-x-0 top-4 flex flex-col items-center anim-pop ${compact ? 'top-2' : ''}`}>
@@ -115,12 +122,9 @@ export function DiceStage({ settings, onToggleSound, compact, rotate, onEvent, o
           </div>
           {result.doubles && (
             <div className="mt-3 rounded-full px-5 py-2 text-[22px] font-black tracking-wide text-white anim-pop"
-              style={{ background: snake ? 'linear-gradient(135deg,#191F28,#4E5968)' : 'linear-gradient(135deg,#FFB800,#FF7A00)', boxShadow: '0 8px 24px rgba(255,140,0,.35)' }}>
-              {snake ? '🐍 스네이크 아이즈 · DOUBLE!' : boxcars ? '🔥 6·6 DOUBLE!' : 'DOUBLE! 한 번 더'}
+              style={{ background: 'linear-gradient(135deg,#FFB800,#FF7A00)', boxShadow: '0 8px 24px rgba(255,140,0,.35)' }}>
+              {boxcars ? '🔥 6·6 DOUBLE!' : 'DOUBLE! 한 번 더'}
             </div>
-          )}
-          {newFind && (
-            <div className="mt-2 rounded-full bg-[#F3EEFF] px-3 py-1 text-[13px] font-bold text-[#7048E8] anim-fade-up">📖 도감 등록: {newFind}</div>
           )}
         </div>
       )}
@@ -129,7 +133,7 @@ export function DiceStage({ settings, onToggleSound, compact, rotate, onEvent, o
       {!result && !rolling && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           <div className="text-[44px]" style={{ animation: 'pulse 1.6s ease infinite' }}>🎲</div>
-          <div className="mt-2 text-[17px] font-bold text-ink-3">{rotate ? '내 쪽에서 화면을 밀거나, 폰의 🎲 주사위로 던지세요' : '화면을 위로 밀거나 터치해서 던지세요'}</div>
+          <div className="mt-2 text-[17px] font-bold text-ink-3">화면을 위로 밀거나 터치해서 던지세요</div>
           <div className="mt-1 text-[14px] text-sub">세게 밀수록 멀리 굴러가요</div>
         </div>
       )}
@@ -153,12 +157,45 @@ export function DiceStage({ settings, onToggleSound, compact, rotate, onEvent, o
 
       </Facing>
       </div>
+      )}
 
       {onToggleSound && (
         <button onClick={onToggleSound} aria-label="소리"
           className="press absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[18px] shadow-sm">
           {settings.sound ? '🔊' : '🔇'}
         </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 태블릿 전광판용: 각 자리 가장자리 쪽에 그 사람을 향한 작은 결과·자막.
+ * 네 방향에 같은 내용을 띄워서 누구나 자기 쪽에서 읽을 수 있게 한다.
+ */
+function EdgeCaption({ result, typed, hint, thrower, idle }: {
+  result: RollResult | null; typed: string; hint: string | null; thrower: boolean; idle: boolean;
+}) {
+  return (
+    <div className="absolute inset-x-0 bottom-2.5 flex flex-col items-center gap-1.5 px-14">
+      {hint && (
+        <div className="rounded-full bg-blue px-4 py-1.5 text-center text-[13px] font-bold text-white shadow-[0_6px_18px_rgba(49,130,246,.35)] anim-pop">{hint}</div>
+      )}
+      {idle && <div className="rounded-full bg-bg/90 px-3 py-1 text-[12px] font-semibold text-sub">내 쪽에서 밀거나 폰의 주사위 버튼으로 던지세요</div>}
+      {result && (
+        <div className="flex max-w-full items-center gap-2.5 rounded-2xl bg-ink/85 px-3.5 py-2 text-white backdrop-blur anim-fade-up">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="text-[20px] leading-none">{result.dice.map((d) => PIP_EMOJI[d.face]).join('')}</span>
+            <span className="tnum text-[24px] font-extrabold leading-none">{result.sum}</span>
+            {result.doubles && <span className="rounded-full bg-[#FF9500] px-2 py-0.5 text-[11px] font-black">DOUBLE</span>}
+            {thrower && <span className="text-[11px] font-semibold text-white/50">내 굴림</span>}
+          </div>
+          {result.narration && (
+            <div className="min-w-0 border-l border-white/20 pl-2.5 text-[12.5px] font-semibold leading-snug">
+              {result.event && <span className="mr-1">{result.event.emoji}</span>}{typed}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

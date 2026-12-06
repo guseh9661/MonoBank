@@ -11,6 +11,8 @@ import { Avatar } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
 import { TxRow } from './TxRow';
 import type { FlowMode } from './Flow';
+import { DiceRemote } from './DicePad';
+import { Screen } from '@/components/ui/Screen';
 
 export function Account({ data, meId, token, openFlow }: {
   data: RoomData; meId: string; token: string; openFlow: (m: FlowMode) => void;
@@ -39,80 +41,107 @@ export function Account({ data, meId, token, openFlow }: {
   const salary = () => act('salary', () => api.request(token, null, room.salary, 'salary'),
     room.auto_approve_salary ? undefined : '은행장에게 월급을 요청했어요');
 
+  const [showHistory, setShowHistory] = useState(false);
+
   return (
-    <div className="space-y-3 px-4 pb-6">
+    <div className="flex h-full min-h-0 flex-col gap-2.5 px-4 pb-3">
       {/* 통장 카드 */}
-      <section className="rounded-[28px] bg-white p-6 anim-fade-up">
-        <div className="flex items-center gap-2 text-[15px] font-semibold text-ink-3">
-          <Avatar nickname={me.nickname} color={me.color} size={26} /> 모노뱅크 입출금 통장
+      <section className="shrink-0 rounded-[24px] bg-white px-5 pb-4 pt-4 anim-fade-up">
+        <div className="flex items-center gap-2 text-[14px] font-semibold text-ink-3">
+          <Avatar nickname={me.nickname} color={me.color} size={22} /> 모노뱅크 입출금 통장
         </div>
-        <div key={balance} className="tnum mt-4 text-[34px] font-bold leading-tight anim-pulse">{formatWon(balance)}</div>
-        <div className="tnum mt-0.5 text-[16px] font-semibold text-sub">{formatGame(balance)}</div>
-        <div className="mt-6 grid grid-cols-2 gap-2">
-          <button onClick={() => openFlow('send')} className="press h-[52px] rounded-2xl bg-blue text-[17px] font-semibold text-white">송금</button>
-          <button onClick={() => openFlow('request')} className="press h-[52px] rounded-2xl bg-blue-soft text-[17px] font-semibold text-blue-dark">요청</button>
+        <div className="mt-2 flex items-baseline gap-2">
+          <div key={balance} className="tnum text-[30px] font-bold leading-tight anim-pulse">{formatWon(balance)}</div>
+          <div className="tnum text-[15px] font-semibold text-sub">{formatGame(balance)}</div>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button onClick={() => openFlow('send')} className="press h-12 rounded-2xl bg-blue text-[17px] font-semibold text-white">송금</button>
+          <button onClick={() => openFlow('request')} className="press h-12 rounded-2xl bg-blue-soft text-[17px] font-semibold text-blue-dark">요청</button>
         </div>
       </section>
 
-      {/* 월급 */}
-      <button onClick={salary} disabled={busyId === 'salary'}
-        className="press flex w-full items-center gap-4 rounded-[24px] bg-white p-5 text-left disabled:opacity-60">
-        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FFF6DE] text-[24px]">💰</span>
-        <div className="flex-1">
-          <div className="text-[17px] font-bold">월급 받기</div>
-          <div className="text-[14px] text-sub">출발 지점을 지나면 눌러요 · {room.auto_approve_salary ? '바로 입금' : '은행장 승인 후 입금'}</div>
-        </div>
-        <div className="tnum text-[17px] font-bold text-blue">+{formatGame(room.salary)}</div>
-      </button>
+      {/* 월급 / 거래 내역 */}
+      <div className="grid shrink-0 grid-cols-2 gap-2.5">
+        <button onClick={salary} disabled={busyId === 'salary'}
+          className="press flex items-center gap-2.5 rounded-[20px] bg-white px-4 py-3 text-left disabled:opacity-60">
+          <span className="text-[24px]">💰</span>
+          <div className="min-w-0">
+            <div className="text-[15px] font-bold">월급 받기</div>
+            <div className="tnum text-[13px] font-semibold text-blue">+{formatGame(room.salary)}</div>
+          </div>
+        </button>
+        <button onClick={() => setShowHistory(true)} className="press relative flex items-center gap-2.5 rounded-[20px] bg-white px-4 py-3 text-left">
+          <span className="text-[24px]">🧾</span>
+          <div className="min-w-0">
+            <div className="text-[15px] font-bold">거래 내역</div>
+            <div className="text-[13px] text-sub">{outgoing.length ? `보낸 요청 ${outgoing.length}건` : `${history.length}건`}</div>
+          </div>
+        </button>
+      </div>
 
-      {/* 받은 요청 */}
+      {/* 받은 요청: 맨 앞 1건만, 나머지는 내역 화면에서 */}
       {incoming.length > 0 && (
-        <section className="rounded-[24px] bg-white p-5">
-          <div className="mb-2 text-[15px] font-bold">받은 요청 <span className="text-red">{incoming.length}</span></div>
-          {incoming.map((t) => <RequestCard key={t.id} t={t} data={data} busy={busyId === t.id}
-            onReject={() => act(t.id, () => api.respond(token, t.id, false))}
-            onAccept={() => act(t.id, () => api.respond(token, t.id, true), '보냈어요')} payLabel="보내기" />)}
-        </section>
-      )}
-
-      {/* 내가 보낸 요청 */}
-      {outgoing.length > 0 && (
-        <section className="rounded-[24px] bg-white p-5">
-          <div className="mb-1 text-[15px] font-bold">보낸 요청</div>
-          {outgoing.map((t) => (
-            <div key={t.id} className="flex items-center gap-3 py-2.5">
-              <span className="text-[20px]">{getCategory(t.category).emoji}</span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] font-semibold">{nameOf(t.from_player, data.playerById)}{t.from_player ? '님' : ''}에게 요청 중</div>
-                <div className="tnum text-[13px] text-sub">{catSuffix(t.category)}{formatWon(t.amount)}</div>
-              </div>
-              <button disabled={busyId === t.id} onClick={() => act(t.id, () => api.cancel(token, t.id), '요청을 취소했어요')}
-                className="press h-9 rounded-lg bg-bg px-3 text-[14px] font-semibold text-ink-3">취소</button>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {/* 거래 내역 */}
-      <section className="rounded-[24px] bg-white px-5 pb-2 pt-5">
-        <div className="text-[15px] font-bold">거래 내역</div>
-        {history.length === 0 && <div className="py-8 text-center text-[14px] text-sub">아직 거래가 없어요</div>}
-        <div className="divide-y divide-[#F2F4F6]">
-          {history.slice(0, 60).map((t) => <TxRow key={t.id} t={t} me={meId} m={data.playerById} now={now} />)}
+        <div className="shrink-0">
+          <RequestCard t={incoming[0]} data={data} busy={busyId === incoming[0].id}
+            onReject={() => act(incoming[0].id, () => api.respond(token, incoming[0].id, false))}
+            onAccept={() => act(incoming[0].id, () => api.respond(token, incoming[0].id, true), '보냈어요')} payLabel="보내기" />
+          {incoming.length > 1 && (
+            <button onClick={() => setShowHistory(true)} className="mt-1 w-full text-center text-[13px] font-semibold text-red">받은 요청 {incoming.length - 1}건 더 보기</button>
+          )}
         </div>
-      </section>
+      )}
+
+      {/* 주사위 */}
+      <DiceRemote data={data} meId={meId} />
+
+      {showHistory && (
+        <Screen title="거래 내역" onBack={() => setShowHistory(false)}>
+          <div className="space-y-3 px-4 pb-6">
+            {incoming.length > 0 && (
+              <section className="rounded-[24px] border border-line p-4">
+                <div className="mb-1 text-[15px] font-bold">받은 요청 <span className="text-red">{incoming.length}</span></div>
+                {incoming.map((t) => <RequestCard key={t.id} t={t} data={data} busy={busyId === t.id} inset
+                  onReject={() => act(t.id, () => api.respond(token, t.id, false))}
+                  onAccept={() => act(t.id, () => api.respond(token, t.id, true), '보냈어요')} payLabel="보내기" />)}
+              </section>
+            )}
+            {outgoing.length > 0 && (
+              <section className="rounded-[24px] border border-line p-4">
+                <div className="mb-1 text-[15px] font-bold">보낸 요청</div>
+                {outgoing.map((t) => (
+                  <div key={t.id} className="flex items-center gap-3 py-2.5">
+                    <span className="text-[20px]">{getCategory(t.category).emoji}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[15px] font-semibold">{nameOf(t.from_player, data.playerById)}{t.from_player ? '님' : ''}에게 요청 중</div>
+                      <div className="tnum text-[13px] text-sub">{catSuffix(t.category)}{formatWon(t.amount)}</div>
+                    </div>
+                    <button disabled={busyId === t.id} onClick={() => act(t.id, () => api.cancel(token, t.id), '요청을 취소했어요')}
+                      className="press h-9 rounded-lg bg-bg px-3 text-[14px] font-semibold text-ink-3">취소</button>
+                  </div>
+                ))}
+              </section>
+            )}
+            <section className="px-1">
+              {history.length === 0 && <div className="py-10 text-center text-[14px] text-sub">아직 거래가 없어요</div>}
+              <div className="divide-y divide-[#F2F4F6]">
+                {history.slice(0, 100).map((t) => <TxRow key={t.id} t={t} me={meId} m={data.playerById} now={now} />)}
+              </div>
+            </section>
+          </div>
+        </Screen>
+      )}
     </div>
   );
 }
 
-export function RequestCard({ t, data, busy, onAccept, onReject, payLabel }: {
-  t: Tx; data: RoomData; busy: boolean; onAccept: () => void; onReject: () => void; payLabel: string;
+export function RequestCard({ t, data, busy, onAccept, onReject, payLabel, inset }: {
+  t: Tx; data: RoomData; busy: boolean; onAccept: () => void; onReject: () => void; payLabel: string; inset?: boolean;
 }) {
   const requester = t.requested_by ? data.playerById.get(t.requested_by) : null;
   const cat = getCategory(t.category);
   const toBank = !t.to_player;
   return (
-    <div className="rounded-2xl bg-bg p-4 my-2 anim-fade-up">
+    <div className={`rounded-2xl p-3.5 anim-fade-up ${inset ? 'my-2 bg-bg' : 'bg-white ring-2 ring-red/30'}`}>
       <div className="flex items-center gap-3">
         {requester ? <Avatar nickname={requester.nickname} color={requester.color} size={40} /> : <Avatar bank size={40} />}
         <div className="min-w-0 flex-1">
@@ -123,7 +152,7 @@ export function RequestCard({ t, data, busy, onAccept, onReject, payLabel }: {
         </div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <button disabled={busy} onClick={onReject} className="press h-11 rounded-xl bg-white text-[15px] font-semibold text-ink-3">거절</button>
+        <button disabled={busy} onClick={onReject} className="press h-11 rounded-xl bg-bg text-[15px] font-semibold text-ink-3">거절</button>
         <button disabled={busy} onClick={onAccept} className="press h-11 rounded-xl bg-blue text-[15px] font-semibold text-white">{busy ? '…' : payLabel}</button>
       </div>
     </div>

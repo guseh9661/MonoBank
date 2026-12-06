@@ -35,7 +35,7 @@ export function Lobby({ code, session, data }: { code: string; session: HostSess
   };
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-8 p-6 lg:flex-row lg:gap-12">
+    <main className="flex h-dvh overflow-hidden flex-col items-center justify-center gap-8 p-6 lg:flex-row lg:gap-12">
       <section className="flex flex-col items-center rounded-[32px] bg-white p-8 shadow-[0_2px_16px_rgba(0,0,0,.04)] anim-fade-up">
         <div className="text-[15px] font-semibold text-blue">스마트폰 카메라로 찍어 주세요</div>
         <div className="mt-4 flex h-[min(56vw,340px)] w-[min(56vw,340px)] items-center justify-center rounded-3xl bg-white">

@@ -3,14 +3,12 @@
 import { useState } from 'react';
 import type { RoomData } from '@/lib/useRoom';
 import type { HostSession } from '@/lib/storage';
-import { prefStore } from '@/lib/storage';
 import { api } from '@/lib/api';
 import { Sheet, Dialog } from '@/components/ui/Screen';
 import { NameBadge } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
 import { Toggle } from '@/components/ui/Toggle';
 import { RATE_LABEL, type DiceSettings, type EventRate } from '@/dice/settings';
-import { EVENT_CATALOG, TIER_LABEL } from '@/dice/catalog';
 import type { Side } from '@/dice/engine';
 
 const SIDES: [Side, string][] = [['S', '아래'], ['W', '왼쪽'], ['N', '위'], ['E', '오른쪽']];
@@ -20,10 +18,9 @@ export function HostMenu({ open, onClose, session, data, settings, onSettings, s
   settings: DiceSettings; onSettings: (s: DiceSettings) => void;
   seats: Record<string, Side>; onMoveSeat: (playerId: string, side: Side) => void;
 }) {
-  const [view, setView] = useState<'main' | 'banker' | 'dex' | 'seats'>('main');
+  const [view, setView] = useState<'main' | 'banker' | 'seats'>('main');
   const [ending, setEnding] = useState(false);
   const toast = useToast();
-  const dex: string[] = open ? prefStore.get('dex', []) : [];
 
   const close = () => { setView('main'); onClose(); };
   const setBanker = async (id: string) => {
@@ -38,7 +35,7 @@ export function HostMenu({ open, onClose, session, data, settings, onSettings, s
 
   return (
     <>
-      <Sheet open={open} onClose={close} title={view === 'main' ? '설정' : view === 'banker' ? '은행장 바꾸기' : view === 'seats' ? '자리 배치' : `이벤트 도감 ${dex.length}/${EVENT_CATALOG.length}`}>
+      <Sheet open={open} onClose={close} title={view === 'main' ? '설정' : view === 'banker' ? '은행장 바꾸기' : '자리 배치'}>
         {view === 'main' && (
           <div className="space-y-1 pb-2">
             <Row label="효과음"><Toggle on={settings.sound} onChange={(v) => onSettings({ ...settings, sound: v })} /></Row>
@@ -53,7 +50,6 @@ export function HostMenu({ open, onClose, session, data, settings, onSettings, s
               </div>
             </div>
             <MenuLink label="🧭 자리 배치" onClick={() => setView('seats')} />
-            <MenuLink label="🎲 이벤트 도감" onClick={() => setView('dex')} />
             <MenuLink label="👑 은행장 바꾸기" onClick={() => setView('banker')} />
             <MenuLink label="게임 끝내기" danger onClick={() => setEnding(true)} />
           </div>
@@ -84,23 +80,6 @@ export function HostMenu({ open, onClose, session, data, settings, onSettings, s
                   </div>
                 </div>
               ))}
-            </div>
-            <button onClick={() => setView('main')} className="mt-2 h-12 w-full font-semibold text-sub">뒤로</button>
-          </div>
-        )}
-        {view === 'dex' && (
-          <div className="pb-2">
-            <div className="grid max-h-[50vh] grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-5">
-              {EVENT_CATALOG.map((e) => {
-                const found = dex.includes(e.id);
-                return (
-                  <div key={e.id} className={`flex flex-col items-center rounded-2xl p-3 text-center ${found ? 'bg-bg' : 'bg-bg/60'}`}>
-                    <div className="text-[30px]" style={{ filter: found ? 'none' : 'grayscale(1) brightness(0)', opacity: found ? 1 : 0.15 }}>{e.emoji}</div>
-                    <div className="mt-1 text-[13px] font-bold">{found ? e.name : '???'}</div>
-                    <div className={`text-[11px] font-semibold ${e.tier === 'legendary' ? 'text-[#D69E00]' : e.tier === 'rare' ? 'text-[#8B5CF6]' : 'text-sub'}`}>{TIER_LABEL[e.tier]}</div>
-                  </div>
-                );
-              })}
             </div>
             <button onClick={() => setView('main')} className="mt-2 h-12 w-full font-semibold text-sub">뒤로</button>
           </div>

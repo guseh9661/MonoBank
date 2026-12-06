@@ -8,7 +8,7 @@ import { Avatar } from '@/components/ui/Badge';
 export function Ended({ data }: { data: RoomData }) {
   const ranked = data.players.slice().sort((a, b) => (data.balances.get(b.id) ?? 0) - (data.balances.get(a.id) ?? 0));
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center p-6">
+    <main className="mx-auto flex h-dvh overflow-hidden max-w-lg flex-col justify-center p-6">
       <div className="text-center"><div className="text-[56px] anim-pop">🏆</div><h1 className="mt-2 text-[28px] font-bold">게임이 끝났어요</h1></div>
       <div className="mt-8 space-y-3">
         {ranked.map((p, i) => (

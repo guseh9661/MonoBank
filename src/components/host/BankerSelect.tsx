@@ -43,7 +43,7 @@ export function BankerSelect({ session, data }: { session: HostSession; data: Ro
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col justify-center p-6">
+    <main className="mx-auto flex h-dvh overflow-hidden max-w-3xl flex-col justify-center p-6">
       <div className="text-center anim-fade-up">
         <div className="text-[48px]">👑</div>
         <h1 className="mt-2 text-[30px] font-bold">은행장을 정해 주세요</h1>

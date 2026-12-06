@@ -81,7 +81,7 @@ export function BankTab({ data, meId, token, openFlow }: {
         <div className="mb-1 text-[15px] font-bold">승인 대기 {pending.length > 0 && <span className="text-red">{pending.length}</span>}</div>
         {pending.length === 0 && <div className="py-4 text-center text-[14px] text-sub">기다리는 요청이 없어요</div>}
         {pending.map((t) => (
-          <RequestCard key={t.id} t={t} data={data} busy={busyId === t.id} payLabel="승인"
+          <RequestCard key={t.id} t={t} data={data} busy={busyId === t.id} inset payLabel="승인"
             onReject={() => act(t.id, () => api.respond(token, t.id, false))}
             onAccept={() => act(t.id, () => api.respond(token, t.id, true), '승인했어요')} />
         ))}

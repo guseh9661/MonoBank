@@ -43,7 +43,7 @@ export function JoinForm({ code, data, onJoined }: {
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-12 safe-bottom">
+    <main className="mx-auto flex h-dvh overflow-hidden max-w-md flex-col px-6 pt-12 safe-bottom">
       <div className="anim-fade-up">
         <div className="text-[15px] font-semibold text-blue">방 {code}</div>
         <h1 className="mt-1 text-[26px] font-bold leading-snug">닉네임과 말 색을<br />정해 주세요</h1>

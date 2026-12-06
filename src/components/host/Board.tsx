@@ -71,15 +71,6 @@ export function Board({ code, session, data }: { code: string; session: HostSess
     return new Map(sorted.map((p, i) => [p.id, i + 1]));
   }, [data.players, data.balances]);
 
-  const vault = useMemo(() => {
-    let out = 0, inn = 0;
-    for (const t of data.txs) {
-      if (t.status !== 'completed') continue;
-      if (!t.from_player) out += t.amount;
-      if (!t.to_player) inn += t.amount;
-    }
-    return { out, inn };
-  }, [data.txs]);
 
   // ---------- 폰에서 원격으로 주사위 던지기 ----------
   const engine = useRef<DiceEngine | null>(null);
@@ -160,7 +151,7 @@ export function Board({ code, session, data }: { code: string; session: HostSess
           </button>
           <div className="tnum flex items-center gap-1.5 rounded-full bg-bg px-3 py-1.5 text-[12px] font-semibold text-sub">
             <span className={`h-2 w-2 rounded-full ${data.connected ? 'bg-green' : 'bg-red animate-pulse'}`} />
-            방 {code} · 지급 {formatGame(vault.out)} · 수납 {formatGame(vault.inn)}
+            방 {code}
           </div>
         </div>
       </section>

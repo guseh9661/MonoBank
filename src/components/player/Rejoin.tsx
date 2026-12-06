@@ -46,7 +46,7 @@ export function Rejoin({ data, onRejoined }: { data: RoomData; onRejoined: (play
 
   if (waiting) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-6 text-center">
+      <main className="mx-auto flex h-dvh overflow-hidden max-w-md flex-col items-center justify-center px-6 text-center">
         <Avatar nickname={waiting.player.nickname} color={waiting.player.color} size={72} />
         <div className="mt-8"><Spinner size={28} /></div>
         <h1 className="mt-5 text-[22px] font-bold">승인을 기다리고 있어요</h1>
@@ -57,7 +57,7 @@ export function Rejoin({ data, onRejoined }: { data: RoomData; onRejoined: (play
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-12 safe-bottom">
+    <main className="mx-auto flex h-dvh overflow-hidden max-w-md flex-col px-6 pt-12 safe-bottom">
       <div className="text-[15px] font-semibold text-blue">방 {room.code} · 게임 진행 중</div>
       <h1 className="mt-1 text-[26px] font-bold leading-snug">다시 들어오셨나요?<br />누구인지 골라 주세요</h1>
       <p className="mt-2 text-[15px] text-ink-3">새로 들어올 수는 없고, 기존 플레이어만 재입장할 수 있어요.</p>

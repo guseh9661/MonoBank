@@ -8,7 +8,7 @@ export function Waiting({ data, meId }: { data: RoomData; meId: string }) {
   const me = data.playerById.get(meId);
   const choosing = data.room?.status === 'choosing_banker';
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-6 text-center">
+    <main className="mx-auto flex h-dvh overflow-hidden max-w-md flex-col items-center justify-center px-6 text-center">
       {me && <NameBadge nickname={me.nickname} color={me.color} size="xl" />}
       <div className="mt-8"><Spinner size={30} /></div>
       <h1 className="mt-5 text-[22px] font-bold">{choosing ? '태블릿에서 은행장을 정하고 있어요' : '친구들을 기다리고 있어요'}</h1>

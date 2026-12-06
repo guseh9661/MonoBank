@@ -17,6 +17,13 @@
 }
 
 html, body { background: var(--color-bg); color: var(--color-ink); }
+/* 게임 조작 중 화면이 밀리지 않도록 페이지 스크롤과 당겨서 새로고침을 막는다.
+   길어지는 목록(거래 내역 등)만 안쪽 영역에서 스크롤된다. */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { position: fixed; inset: 0; touch-action: manipulation; }
+/* 밀기·길게 누르기 중에 글자가 선택되지 않게 (입력칸은 예외) */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
 body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
