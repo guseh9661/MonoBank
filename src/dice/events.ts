@@ -83,8 +83,8 @@ export const EVENTS: Record<string, DiceEvent> = {
       label(e, '분열!', p, { color: '#3182F6' });
     },
     narrate: () => pick([
-      '주사위가 갑자기 셋이 되었습니다. 아무도 이유를 모릅니다.',
-      '주사위 하나가 세포 분열을 했습니다. 생물 시간이 아닌데요.',
+      '자, 여러분! 주사위가 셋으로 늘었습니다! 이게 바로 원 플러스 원 플러스 원 행사입니다!',
+      '아니, 주사위가 분신술을 써요?! 셋이서 굴러갑니다! 이거 반칙 아닙니까?!',
     ]),
   },
 
@@ -101,8 +101,8 @@ export const EVENTS: Record<string, DiceEvent> = {
       label(e, '펑!', p, { color: '#4E5968' });
     },
     narrate: () => pick([
-      '주사위 하나가 연기처럼 사라졌습니다. 행방은 아무도 모릅니다.',
-      '주사위 하나가 마술처럼 사라졌습니다. 박수는 나중에 쳐 주세요.',
+      '어어?! 주사위 하나가 사라졌어요! 인사도 없이 퇴근했습니다!',
+      '펑! 주사위 하나가 잠수를 탔습니다! 연락 두절입니다, 여러분!',
     ]),
   },
 
@@ -131,7 +131,7 @@ export const EVENTS: Record<string, DiceEvent> = {
     },
     narrate: (e) => {
       const f = face(e, M<Die>(e, 'giant'));
-      return `거대해진 주사위가 쿵! ${josa(f, '이/가')} 두 배, ${josa(f * 2, '으로/로')} 계산됩니다.`;
+      return `쿵! 거대 주사위 등장! ${josa(f, '이/가')} 두 배, 무려 ${josa(f * 2, '이에요/예요')}! 역시 크기가 깡패입니다!`;
     },
   },
 
@@ -170,8 +170,8 @@ export const EVENTS: Record<string, DiceEvent> = {
       e.removeTemp(tor);
     },
     narrate: () => pick([
-      '갑자기 불어온 회오리가 주사위를 휘감았습니다. 바람은 책임지지 않습니다.',
-      '회오리 한 번에 주사위가 하늘 구경을 다녀왔습니다.',
+      '회오리 출동! 주사위가 하늘 여행 다녀왔습니다! 결과는 처음부터 다시!',
+      '바람 한번 제대로 불었습니다! 빙글빙글 돌고 돌아, 다시 굴렀어요!',
     ]),
   },
 
@@ -201,7 +201,7 @@ export const EVENTS: Record<string, DiceEvent> = {
     },
     narrate: (e) => {
       const f = M<number>(e, 'f');
-      return `번개 맞은 ${josa(f, '이/가')} 짜릿하게 ${josa(f * 2, '으로/로')} 충전되었습니다.`;
+      return `번쩍! 번개 맞은 ${josa(f, '이/가')} 풀충전! ${josa(f * 2, '으로/로')} 두 배 뻥튀기입니다!`;
     },
   },
 
@@ -236,7 +236,7 @@ export const EVENTS: Record<string, DiceEvent> = {
     },
     narrate: (e) => {
       const b = M<number>(e, 'before'), a = sumFaces(e);
-      return `어디선가 굴러온 볼링공이 스트라이크! 합계가 ${b}에서 ${josa(a, '으로/로')} 바뀌었습니다.`;
+      return `스트라이크! 난데없는 볼링공이 판을 엎었습니다! ${b}에서 ${josa(a, '으로/로')}! ${a > b ? '이득 봤습니다!' : a < b ? '억울하면 볼링공한테 따지세요!' : '굴러온 보람이 없네요!'}`;
     },
   },
 
@@ -255,7 +255,10 @@ export const EVENTS: Record<string, DiceEvent> = {
       }
       await e.settle();
     },
-    narrate: (e) => `지진입니다! 놀란 주사위가 다시 굴렀습니다. 합계는 ${M<number>(e, 'before')}에서 ${josa(sumFaces(e), '으로/로')}. 다친 주사위는 없습니다.`,
+    narrate: (e) => {
+      const b = M<number>(e, 'before'), a = sumFaces(e);
+      return `흔들흔들 지진 발생! 합계가 ${b}에서 ${josa(a, '으로/로')} 바뀌었습니다! ${a > b ? '땅이 도와줬네요!' : a < b ? '땅이 원망스럽습니다!' : '흔들기만 하고 끝!'}`;
+    },
   },
 
   duck: {
@@ -283,8 +286,8 @@ export const EVENTS: Record<string, DiceEvent> = {
     narrate: (e) => {
       const b = M<number>(e, 'before'), a = face(e, M<Die>(e, 'die'));
       return pick([
-        `지나가던 오리가 ${josa(b, '을/를')} ${josa(a, '으로/로')} 바꿔 놓고 사라졌습니다. 사과는 없었습니다.`,
-        `오리가 ${josa(b, '을/를')} 밀어서 ${josa(a, '으로/로')} 만들었습니다. 꽥.`,
+        `꽥꽥! 지나가던 오리가 ${josa(b, '을/를')} ${josa(a, '으로/로')} 밀어 버렸습니다! 사과도 없이 쿨하게 퇴장!`,
+        `오리 난입! ${josa(b, '을/를')} 툭 밀어서 ${josa(a, '으로/로')}! 오리 씨, 지금 뭐 하시는 거예요?!`,
       ]);
     },
   },
@@ -338,8 +341,8 @@ export const EVENTS: Record<string, DiceEvent> = {
       e.removeTemp(cat);
     },
     narrate: (e) => pick([
-      `고양이가 ${josa(M<number>(e, 'f'), '을/를')} 바닥으로 떨어뜨렸습니다. 고양이는 반성하지 않습니다.`,
-      `고양이가 주사위를 툭툭 치다가 결국 떨어뜨렸습니다. 원래 그런 동물입니다.`,
+      `냥냥 펀치! 고양이가 ${josa(M<number>(e, 'f'), '을/를')} 바닥으로 떨궜습니다! 그 주사위는 0점! 근데 귀여우니까 봐줍니다!`,
+      `고양이 난입! 툭, 툭, 툭, 결국 떨어뜨렸어요! 집사 여러분은 이 기분 아시죠?!`,
     ]),
   },
 
@@ -373,7 +376,7 @@ export const EVENTS: Record<string, DiceEvent> = {
       await back;
       await e.fadeOutTemp(h, 300);
     },
-    narrate: (e) => `하늘에서 내려온 망치가 ${josa(M<number>(e, 'before'), '을/를')} ${josa(face(e, M<Die>(e, 'die')), '으로/로')} 뒤집었습니다. 정의가 실현되었…나요?`,
+    narrate: (e) => `쾅! 하늘에서 망치가 떨어졌습니다! ${josa(M<number>(e, 'before'), '을/를')} 한 방에 뒤집어서 ${josa(face(e, M<Die>(e, 'die')), '으로/로')}! 이것이 바로 참교육!`,
   },
 
   shy: {
@@ -391,7 +394,7 @@ export const EVENTS: Record<string, DiceEvent> = {
       await e.flipDie(d, 700, 1.0);
       label(e, '(〃ω〃)', d.mesh.position, { color: '#FF6B9A', bg: 'transparent', size: 0.9 });
     },
-    narrate: (e) => `모두가 쳐다보자 ${josa(M<number>(e, 'before'), '이/가')} 부끄러워 돌아누웠습니다. 이제 ${josa(face(e, M<Die>(e, 'die')), '이에요/예요')}.`,
+    narrate: (e) => `어머머, 다들 쳐다보니까 ${josa(M<number>(e, 'before'), '이/가')} 부끄러워서 홱 돌아누웠어요! 그래서 ${josa(face(e, M<Die>(e, 'die')), '이에요/예요')}! 낯가림 심한 친구네요!`,
   },
 
   sneeze: {
@@ -416,7 +419,7 @@ export const EVENTS: Record<string, DiceEvent> = {
       });
       await e.rollDie(d, pick(dirs.length ? dirs : [V(1, 0, 0)]), 380);
     },
-    narrate: (e) => `${josa(M<number>(e, 'before'), '이/가')} 재채기를 하더니 ${josa(face(e, M<Die>(e, 'die')), '으로/로')} 굴러갔습니다. 감기 조심하세요.`,
+    narrate: (e) => `에취! ${josa(M<number>(e, 'before'), '이/가')} 재채기하다가 ${josa(face(e, M<Die>(e, 'die')), '으로/로')} 굴러갔습니다! 여러분, 환절기 감기 조심하세요!`,
   },
 
   magnet: {
@@ -441,7 +444,7 @@ export const EVENTS: Record<string, DiceEvent> = {
       await e.setFace(b, fa, 520, 0.8);
       e.sound.play('ding');
     },
-    narrate: (e) => `두 주사위가 자석처럼 철컥 붙더니 둘 다 ${josa(M<number>(e, 'f'), '이/가')} 되었습니다. 이건 운명입니다.`,
+    narrate: (e) => `철컥! 자석처럼 딱 붙었습니다! 둘 다 ${josa(M<number>(e, 'f'), '으로/로')} 맞춰서 더블! 이 정도면 천생연분 아닙니까?!`,
   },
 
   rewind: {
@@ -468,7 +471,7 @@ export const EVENTS: Record<string, DiceEvent> = {
       e.sound.play('throw');
       await e.settle();
     },
-    narrate: (e) => `방금 굴림은 없던 일로 하겠습니다. ${M<number>(e, 'before')} 대신 ${josa(sumFaces(e), '이에요/예요')}.`,
+    narrate: (e) => `잠깐! 방금 건 없던 걸로 하겠습니다! 되감기 찬스! ${M<number>(e, 'before')} 말고 ${josa(sumFaces(e), '이에요/예요')}!`,
   },
 
   blackhole: {
@@ -509,7 +512,7 @@ export const EVENTS: Record<string, DiceEvent> = {
       e.removeTemp(hole);
       await e.settle();
     },
-    narrate: (e) => `블랙홀이 주사위를 삼켰다가 뱉었습니다. 합계 ${M<number>(e, 'before')}는 우주 저편으로, ${josa(sumFaces(e), '이/가')} 돌아왔습니다.`,
+    narrate: (e) => `블랙홀이 꿀꺽! 하더니 퉤! 뱉었습니다! ${josa(M<number>(e, 'before'), '은/는')} 우주로 날아가고 ${josa(sumFaces(e), '이/가')} 돌아왔어요! 스케일 실화입니까?!`,
   },
 
   ghost: {
@@ -538,8 +541,8 @@ export const EVENTS: Record<string, DiceEvent> = {
     narrate: (e) => {
       const f = M<number>(e, 'f');
       return M<number>(e, 'sign') > 0
-        ? `어디선가 유령 주사위 ${josa(f, '이/가')} 나타나 합계에 슬쩍 더해졌습니다. 오싹하네요.`
-        : `유령 주사위가 나타나 합계에서 ${josa(f, '을/를')} 가져갔습니다. 오싹하네요.`;
+        ? `으스스, 유령 주사위 ${josa(f, '이/가')} 몰래 합계에 붙었습니다! 공짜는 좋은데 소름은 덤입니다!`
+        : `으악! 유령 주사위가 합계에서 ${josa(f, '을/를')} 쏙 빼 갔어요! 이건 귀신이 곡할 노릇입니다!`;
     },
   },
 
@@ -589,7 +592,7 @@ export const EVENTS: Record<string, DiceEvent> = {
     },
     narrate: (e) => {
       const f = M<number>(e, 'f'), nf = M<number>(e, 'nf');
-      return `외계인이 ${josa(f, '을/를')} 가져가고 ${josa(nf, '을/를')} 두고 갔습니다. 교환 비율이 ${nf > f ? '좋네요' : '좋지 않네요'}.`;
+      return `UFO 출현! 외계인이 ${josa(f, '을/를')} 납치하고 ${josa(nf, '을/를')} 두고 갔습니다! ${nf > f ? '외계인 형님, 감사합니다!' : nf < f ? '이건 완전 사기 거래예요!' : '똑같은 걸로 바꿔 갔어요, 왜 오신 거예요?!'}`;
     },
   },
 
@@ -616,7 +619,7 @@ export const EVENTS: Record<string, DiceEvent> = {
       await e.tween(500, (t) => { m.position.y = 1.3 + t * 9; }, ease.inCubic);
       e.removeTemp(m);
     },
-    narrate: (e) => `거울이 ${josa(M<number>(e, 'f'), '을/를')} 비추자 다른 주사위도 ${josa(M<number>(e, 'f'), '이/가')} 되었습니다. 거울은 거짓말을 하지 않습니다.`,
+    narrate: (e) => `거울아 거울아! ${josa(M<number>(e, 'f'), '을/를')} 비추니까 하나 더 생겼습니다! 똑같이 ${M<number>(e, 'f')}, 더블입니다!`,
   },
 
   battle: {
@@ -663,7 +666,7 @@ export const EVENTS: Record<string, DiceEvent> = {
       e.setTag(win, '👑 ×2', { bg: '#FFF6DE', color: '#8A6100' });
       e.sound.play('ding');
     },
-    narrate: (e) => `치열한 결투 끝에 ${josa(M<number>(e, 'fw'), '이/가')} 승리했습니다. 승자의 눈은 두 배, 패자는 저 멀리 날아갔습니다.`,
+    narrate: (e) => `주사위 배틀 결과 발표! ${josa(M<number>(e, 'fw'), '이/가')} 이겼습니다! 승자는 두 배, 패자는 장외로 퇴장! 살벌합니다!`,
   },
 
   snail: {
@@ -695,7 +698,7 @@ export const EVENTS: Record<string, DiceEvent> = {
       e.fx.sparkle(d.mesh.position.clone().setY(1), '#03B26C', 16, 4);
       e.sound.play('ding');
     },
-    narrate: (e) => `달팽이가 ${M<number>(e, 'sec')}초 만에 도착해 +1을 선물했습니다. 기다려 주셔서 감사합니다.`,
+    narrate: (e) => `드디어 달팽이 도착! 무려 ${M<number>(e, 'sec')}초 걸렸습니다! 기다린 보람 있네요, 보너스 플러스 1!`,
   },
 
   slot: {
@@ -726,7 +729,7 @@ export const EVENTS: Record<string, DiceEvent> = {
       e.sound.play('ding');
       dice.forEach((d) => e.fx.sparkle(d.mesh.position.clone().setY(1), '#FFC342', 14, 5));
     },
-    narrate: (_e, r) => `슬롯머신이 멈췄습니다. ${josa(r.sum, '이에요/예요')}! 운도 실력입니다.`,
+    narrate: (_e, r) => `잭팟 머신 스톱! 결과는 ${josa(r.sum, '이에요/예요')}! 운도 실력이라고요, 여러분!`,
   },
 
   // ----------------------------------------------------------- 전설
@@ -748,7 +751,7 @@ export const EVENTS: Record<string, DiceEvent> = {
       dice.forEach((d) => e.fx.sparkle(d.mesh.position.clone().setY(1.2), '#FFD43B', 40, 8));
       e.fx.confetti(e.arena, 160, ['#FFD43B', '#FFC342', '#FFE066', '#FFFFFF', '#E0A800']);
     },
-    narrate: () => '전설의 황금 주사위가 강림했습니다. 6·6, 오늘의 주인공은 바로 당신입니다.',
+    narrate: () => '전설의 황금 주사위 강림! 6, 6! 오늘의 주인공 탄생입니다! 다들 박수!',
   },
 
   rain: {
@@ -785,7 +788,7 @@ export const EVENTS: Record<string, DiceEvent> = {
     },
     narrate: (e) => {
       const [a, b] = M<number[]>(e, 'faces') ?? [1, 1];
-      return `하늘에서 주사위 비가 쏟아졌습니다. 선택받은 두 주사위는 ${josa(a, '과/와')} ${josa(b ?? a, '이에요/예요')}.`;
+      return `주사위 비가 쏟아집니다! 수많은 경쟁을 뚫고 선택받은 건 ${josa(a, '과/와')} ${josa(b ?? a, '이에요/예요')}! 데뷔조 확정, 축하합니다!`;
     },
   },
 
@@ -812,7 +815,7 @@ export const EVENTS: Record<string, DiceEvent> = {
       e.gray(false);
       e.sound.play('unfreeze');
     },
-    narrate: () => '시간이 멈춘 사이, 누군가 주사위를 살짝 돌렸습니다. 우리는 아무것도 못 봤습니다.',
+    narrate: () => '시간이 멈춘 사이 누군가 주사위를 슬쩍 돌렸습니다! 저는 아무것도 못 봤습니다, 진짜예요!',
   },
 
   festival: {
@@ -835,6 +838,6 @@ export const EVENTS: Record<string, DiceEvent> = {
       }
       e.fx.confetti(e.arena, 80);
     },
-    narrate: () => '아무 일도 없었지만, 그냥 축하합니다. 🎉',
+    narrate: () => '아무 일도 없었지만! 그냥 축하합니다! 오늘 판 분위기 최고예요! 🎉',
   },
 };
