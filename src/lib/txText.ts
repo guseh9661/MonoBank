@@ -12,7 +12,9 @@ export function describeForMe(t: Tx, me: string, m: Map<string, Player>) {
   let title: string;
   if (t.category === 'start') title = '시작 자금';
   else if (t.category === 'salary' && incoming) title = '월급 입금';
+  else if (t.category === 'steal') title = incoming ? (other ? `${otherName}님 돈 훔치기 성공` : '은행 털기 성공') : `${otherName}님이 훔쳐 감`;
+  else if (t.category === 'steal_fine') title = incoming ? `${otherName}님 훔치기 실패 배상금` : other ? `${otherName}님께 배상` : '은행 털기 벌금';
   else if (incoming) title = other ? `${otherName}님에게서 입금` : `은행에서 입금`;
-  else title = other ? `${otherName}님께 송금` : '은행에 납부';
+  else title = other ? `${otherName}님께 보냄` : '은행에 납부';
   return { cat, incoming, title, otherId: other };
 }

@@ -15,7 +15,7 @@ export type FlowMode = 'send' | 'request' | 'bankPay' | 'bankCharge';
 type Target = { kind: 'player'; p: Player } | { kind: 'bank' } | { kind: 'all' };
 
 const TITLES: Record<FlowMode, string> = {
-  send: '송금하기', request: '요청하기', bankPay: '은행 지급', bankCharge: '은행 청구',
+  send: '보내기', request: '받기', bankPay: '은행 지급', bankCharge: '은행 청구',
 };
 
 export function Flow({ mode, data, meId, token, onClose }: {
@@ -75,7 +75,7 @@ export function Flow({ mode, data, meId, token, onClose }: {
 
   // ---------- 받는 사람 ----------
   if (step === 'target') {
-    const q = mode === 'send' ? '누구에게 보낼까요?' : mode === 'request' ? '누구에게 요청할까요?'
+    const q = mode === 'send' ? '누구에게 보낼까요?' : mode === 'request' ? '누구에게 받을까요?'
       : mode === 'bankPay' ? '누구에게 지급할까요?' : '누구에게 청구할까요?';
     return (
       <Screen title={TITLES[mode]} onBack={back}>
@@ -93,7 +93,7 @@ export function Flow({ mode, data, meId, token, onClose }: {
                 title="은행" sub={mode === 'send' ? '땅값, 세금, 벌금 등' : '은행장이 승인하면 입금돼요'} />
               <TargetRow onClick={() => chooseTarget({ kind: 'all' })}
                 icon={<span className="flex h-12 w-12 items-center justify-center rounded-full bg-bg text-[22px]">👥</span>}
-                title={mode === 'send' ? '모두에게 보내기' : '모두에게 요청하기'} sub={`${nOthers}명에게 같은 금액`} />
+                title={mode === 'send' ? '모두에게 보내기' : '모두에게 받기'} sub={`${nOthers}명에게 같은 금액`} />
             </>
           )}
         </div>
@@ -107,7 +107,7 @@ export function Flow({ mode, data, meId, token, onClose }: {
     const max = payer ? (target?.kind === 'all' ? Math.floor(balance / Math.max(1, nOthers)) : balance) : undefined;
     const title =
       mode === 'send' ? (target?.kind === 'all' ? '1인당 보낼 금액' : target?.kind === 'bank' ? '은행에 낼 금액' : `${name(target)}님께 보낼 금액`)
-        : mode === 'request' ? (target?.kind === 'all' ? '1인당 요청할 금액' : target?.kind === 'bank' ? '은행에 요청할 금액' : `${name(target)}님께 요청할 금액`)
+        : mode === 'request' ? (target?.kind === 'all' ? '1인당 받을 금액' : target?.kind === 'bank' ? '은행에서 받을 금액' : `${name(target)}님에게서 받을 금액`)
           : mode === 'bankPay' ? `${name(target)}님께 지급할 금액` : `${name(target)}님께 청구할 금액`;
     return (
       <Screen title={TITLES[mode]} onBack={back}>
@@ -121,11 +121,12 @@ export function Flow({ mode, data, meId, token, onClose }: {
   // ---------- 확인 ----------
   if (step === 'confirm' && target) {
     const all = target.kind === 'all';
-    const verb = mode === 'send' ? '보낼까요?' : mode === 'request' ? '요청할까요?' : mode === 'bankPay' ? '지급할까요?' : '청구할까요?';
-    const who = all ? `${nOthers}명에게 각각` : target.kind === 'bank' ? '은행에' : `${name(target)}님께`;
+    const verb = mode === 'send' ? '보낼까요?' : mode === 'request' ? '받을까요?' : mode === 'bankPay' ? '지급할까요?' : '청구할까요?';
+    const from = mode === 'request';
+    const who = all ? `${nOthers}명${from ? '에게서' : '에게'} 각각` : target.kind === 'bank' ? (from ? '은행에서' : '은행에') : `${name(target)}님${from ? '에게서' : '께'}`;
     return (
       <Screen title={TITLES[mode]} onBack={back}
-        footer={<Button full loading={busy} onClick={submit}>{mode === 'send' ? '보내기' : mode === 'request' ? '요청 보내기' : mode === 'bankPay' ? '지급하기' : '청구하기'}</Button>}>
+        footer={<Button full loading={busy} onClick={submit}>{mode === 'send' ? '보내기' : mode === 'request' ? '받기 요청' : mode === 'bankPay' ? '지급하기' : '청구하기'}</Button>}>
         <div className="flex flex-col items-center px-6 pt-8 text-center">
           {target.kind === 'player' ? <Avatar nickname={target.p.nickname} color={target.p.color} size={64} />
             : target.kind === 'bank' ? <Avatar bank size={64} />

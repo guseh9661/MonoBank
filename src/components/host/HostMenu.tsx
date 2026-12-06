@@ -39,7 +39,7 @@ export function HostMenu({ open, onClose, session, data, settings, onSettings, s
         {view === 'main' && (
           <div className="space-y-1 pb-2">
             <Row label="효과음"><Toggle on={settings.sound} onChange={(v) => onSettings({ ...settings, sound: v })} /></Row>
-            <Row label="음성 나레이션" sub="Gemini 음성으로 자막을 읽어 줘요 (안 되면 기기 내장 음성)"><Toggle on={settings.voice} onChange={(v) => onSettings({ ...settings, voice: v })} /></Row>
+            <Row label="MC 음성" sub="주사위 숫자, 더블, 이벤트, 훔치기를 MC 목소리로 외쳐요"><Toggle on={settings.voice} onChange={(v) => onSettings({ ...settings, voice: v })} /></Row>
             <div className="py-3">
               <div className="text-[16px] font-semibold">깜짝 이벤트</div>
               <div className="mt-2 grid grid-cols-4 gap-1 rounded-xl bg-bg p-1">

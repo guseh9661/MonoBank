@@ -12,6 +12,7 @@ import { useToast } from '@/components/ui/Toast';
 import { TxRow } from './TxRow';
 import type { FlowMode } from './Flow';
 import { DiceRemote } from './DicePad';
+import { StealFlow } from './StealFlow';
 import { Screen } from '@/components/ui/Screen';
 
 export function Account({ data, meId, token, openFlow }: {
@@ -42,6 +43,7 @@ export function Account({ data, meId, token, openFlow }: {
     room.auto_approve_salary ? undefined : '은행장에게 월급을 요청했어요');
 
   const [showHistory, setShowHistory] = useState(false);
+  const [showSteal, setShowSteal] = useState(false);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2.5 px-4 pb-3">
@@ -49,33 +51,36 @@ export function Account({ data, meId, token, openFlow }: {
       <section className="shrink-0 rounded-[24px] bg-white px-5 pb-4 pt-4 anim-fade-up">
         <div className="flex items-center gap-2 text-[14px] font-semibold text-ink-3">
           <Avatar nickname={me.nickname} color={me.color} size={22} /> 모노뱅크 입출금 통장
+          {me.bankrupt && <span className="ml-auto rounded-full bg-red px-2 py-0.5 text-[12px] font-bold text-white">파산</span>}
         </div>
         <div className="mt-2 flex items-baseline gap-2">
           <div key={balance} className="tnum text-[30px] font-bold leading-tight anim-pulse">{formatWon(balance)}</div>
           <div className="tnum text-[15px] font-semibold text-sub">{formatGame(balance)}</div>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <button onClick={() => openFlow('send')} className="press h-12 rounded-2xl bg-blue text-[17px] font-semibold text-white">송금</button>
-          <button onClick={() => openFlow('request')} className="press h-12 rounded-2xl bg-blue-soft text-[17px] font-semibold text-blue-dark">요청</button>
+          <button onClick={() => openFlow('send')} className="press h-12 rounded-2xl bg-blue text-[17px] font-semibold text-white">보내기</button>
+          <button onClick={() => openFlow('request')} className="press h-12 rounded-2xl bg-blue-soft text-[17px] font-semibold text-blue-dark">받기</button>
         </div>
       </section>
 
-      {/* 월급 / 거래 내역 */}
-      <div className="grid shrink-0 grid-cols-2 gap-2.5">
-        <button onClick={salary} disabled={busyId === 'salary'}
-          className="press flex items-center gap-2.5 rounded-[20px] bg-white px-4 py-3 text-left disabled:opacity-60">
-          <span className="text-[24px]">💰</span>
-          <div className="min-w-0">
-            <div className="text-[15px] font-bold">월급 받기</div>
-            <div className="tnum text-[13px] font-semibold text-blue">+{formatGame(room.salary)}</div>
-          </div>
+      {/* 월급 / 훔치기 / 거래 내역 */}
+      <div className="grid shrink-0 grid-cols-3 gap-2">
+        <button onClick={salary} disabled={busyId === 'salary' || me.bankrupt}
+          className="press flex flex-col items-center rounded-[20px] bg-white px-2 py-2.5 disabled:opacity-60">
+          <span className="text-[22px] leading-none">💰</span>
+          <div className="mt-1 text-[14px] font-bold">월급 받기</div>
+          <div className="tnum text-[12px] font-semibold text-blue">+{formatGame(room.salary)}</div>
         </button>
-        <button onClick={() => setShowHistory(true)} className="press relative flex items-center gap-2.5 rounded-[20px] bg-white px-4 py-3 text-left">
-          <span className="text-[24px]">🧾</span>
-          <div className="min-w-0">
-            <div className="text-[15px] font-bold">거래 내역</div>
-            <div className="text-[13px] text-sub">{outgoing.length ? `보낸 요청 ${outgoing.length}건` : `${history.length}건`}</div>
-          </div>
+        <button onClick={() => setShowSteal(true)} disabled={me.bankrupt}
+          className="press flex flex-col items-center rounded-[20px] bg-white px-2 py-2.5 disabled:opacity-60">
+          <span className="text-[22px] leading-none">🦹</span>
+          <div className="mt-1 text-[14px] font-bold">훔치기</div>
+          <div className="text-[12px] font-semibold text-red">{me.bankrupt ? '파산' : '한탕?'}</div>
+        </button>
+        <button onClick={() => setShowHistory(true)} className="press flex flex-col items-center rounded-[20px] bg-white px-2 py-2.5">
+          <span className="text-[22px] leading-none">🧾</span>
+          <div className="mt-1 text-[14px] font-bold">거래 내역</div>
+          <div className="text-[12px] text-sub">{outgoing.length ? `보낸 요청 ${outgoing.length}건` : `${history.length}건`}</div>
         </button>
       </div>
 
@@ -130,6 +135,7 @@ export function Account({ data, meId, token, openFlow }: {
           </div>
         </Screen>
       )}
+      {showSteal && <StealFlow data={data} meId={meId} token={token} onClose={() => setShowSteal(false)} />}
     </div>
   );
 }

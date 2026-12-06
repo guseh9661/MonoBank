@@ -16,6 +16,8 @@ import { loadDiceSettings, saveDiceSettings, DEFAULT_DICE_SETTINGS, type DiceSet
 import type { DiceEngine, Side } from '@/dice/engine';
 import type { StageEvent } from '@/components/dice/DiceStage';
 import { Facing } from '@/components/dice/sides';
+import { playClips } from '@/lib/speak';
+import type { StealResult } from '@/lib/types';
 
 const DiceStage = dynamic(() => import('@/components/dice/DiceStage').then((m) => m.DiceStage), {
   ssr: false,
@@ -78,6 +80,14 @@ export function Board({ code, session, data }: { code: string; session: HostSess
   /** 폰으로 굴린 사람 (전광판 강조). 태블릿에서 직접 굴리면 누구인지 따지지 않는다 */
   const [roller, setRoller] = useState<{ id: string; rolling: boolean } | null>(null);
   const { send, listen } = data;
+  const [steal, setSteal] = useState<(StealAlertData & { k: number }) | null>(null);
+  const settingsRef = useRef(settings);
+  useEffect(() => { settingsRef.current = settings; }, [settings]);
+  useEffect(() => {
+    if (!steal) return;
+    const t = setTimeout(() => setSteal(null), 9000);
+    return () => clearTimeout(t);
+  }, [steal]);
   const seatsRef = useRef(seats.map);
   useEffect(() => { seatsRef.current = seats.map; }, [seats.map]);
 
@@ -95,7 +105,16 @@ export function Board({ code, session, data }: { code: string; session: HostSess
     });
     const offTap = listen('dice:tap', (p) => engine.current?.remoteTap(p.die == null ? null : Number(p.die)));
     const offAsk = listen('dice:ask', () => send('dice:idle', { busy: !!engine.current?.busy }));
-    return () => { offThrow(); offTap(); offAsk(); };
+    const offSteal = listen('steal:result', (p) => {
+      const r = p as unknown as StealAlertData;
+      if (!r.by) return;
+      setSteal({ ...r, k: Date.now() });
+      if (settingsRef.current.voice) {
+        const bank = r.target == null;
+        void playClips([r.success ? (bank ? 'bank-ok' : 'steal-ok') : (bank ? 'bank-fail' : 'steal-fail'), ...(r.bankrupt ? ['bankrupt'] : [])]);
+      }
+    });
+    return () => { offThrow(); offTap(); offAsk(); offSteal(); };
   }, [listen, send]);
 
   const onStage = useCallback((ev: StageEvent) => {
@@ -130,6 +149,7 @@ export function Board({ code, session, data }: { code: string; session: HostSess
         <Facing side={side} className="@container">
           {p ? <PlayerPanel p={p} rank={rank.get(p.id) ?? 0} data={data} now={now}
             roller={roller?.id === p.id ? (roller.rolling ? 'rolling' : 'done') : null}
+            jailed={!!steal && !steal.success && steal.by === p.id}
             banker={room.banker_id === p.id} online={data.online.has(p.id)} />
             : <div className="flex h-full items-center justify-center rounded-[22px] border-2 border-dashed border-line text-[14px] text-sub">빈 자리</div>}
         </Facing>
@@ -149,6 +169,7 @@ export function Board({ code, session, data }: { code: string; session: HostSess
       <section className="relative min-h-0 overflow-hidden rounded-[28px] bg-white">
         <DiceStage settings={settings} rotate onEvent={onStage} onReady={(e) => { engine.current = e; }}
           onToggleSound={() => updateSettings({ ...settings, sound: !settings.sound })} />
+        {steal && <StealAlert key={steal.k} r={steal} data={data} onClose={() => setSteal(null)} />}
         <div className="absolute left-3 top-3 flex items-center gap-2">
           <button onClick={() => setMenu(true)} className="press flex h-10 w-10 items-center justify-center rounded-full bg-bg" aria-label="설정">
             <svg width="20" height="20" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2" fill="#4E5968" /><circle cx="12" cy="12" r="2" fill="#4E5968" /><circle cx="19" cy="12" r="2" fill="#4E5968" /></svg>
@@ -168,8 +189,10 @@ export function Board({ code, session, data }: { code: string; session: HostSess
   );
 }
 
-function PlayerPanel({ p, rank, data, now, banker, online, roller }: {
+function PlayerPanel({ p, rank, data, now, banker, online, roller, jailed }: {
   p: Player; rank: number; data: RoomData; now: number; banker: boolean; online: boolean;
+  /** 방금 훔치다 걸려서 무인도로 가야 하는 사람 */
+  jailed?: boolean;
   /** 이 사람이 폰으로 주사위를 굴렸으면 강조 */
   roller: 'rolling' | 'done' | null;
 }) {
@@ -198,12 +221,13 @@ function PlayerPanel({ p, rank, data, now, banker, online, roller }: {
   return (
     <div className="relative flex h-full items-center gap-4 overflow-hidden rounded-[22px] px-5 transition-[background-color,box-shadow] duration-300"
       style={{
-        background: roller ? COLORS[p.color].soft : '#fff',
-        boxShadow: roller
+        background: jailed ? '#FFF1F1' : roller ? COLORS[p.color].soft : p.bankrupt ? '#F2F4F6' : '#fff',
+        boxShadow: jailed ? 'inset 0 0 0 4px #F04452, inset 0 -8px 0 #F04452' : roller
           ? `inset 0 0 0 4px ${COLORS[p.color].hex}, inset 0 -8px 0 ${COLORS[p.color].hex}`
           : `inset 0 -5px 0 ${COLORS[p.color].hex}`,
       }}>
-      {roller && (
+      {jailed && <span className="absolute right-3 top-2 text-[22px]" style={{ animation: 'pulse .7s ease infinite' }}>🚨</span>}
+      {roller && !jailed && (
         <span className="absolute right-3 top-2 text-[22px]" style={roller === 'rolling' ? { animation: 'pulse .7s ease infinite' } : undefined}>🎲</span>
       )}
       <div className="relative shrink-0">
@@ -215,7 +239,9 @@ function PlayerPanel({ p, rank, data, now, banker, online, roller }: {
           <span style={{ color }}>{p.nickname}</span>
           {banker && <span className="text-[17px]" title="은행장">👑</span>}
         </div>
-        <div className="text-[13px] font-semibold text-sub">{rank === 1 ? '🥇 1위' : `${rank}위`}</div>
+        <div className="text-[13px] font-semibold text-sub">
+          {jailed ? <span className="font-bold text-red">🏝️ 무인도로!</span> : p.bankrupt ? <span className="font-bold text-red">💸 파산</span> : rank === 1 ? '🥇 1위' : `${rank}위`}
+        </div>
       </div>
       <div className="min-w-0 flex-1 text-right">
         <div key={balance} className="tnum truncate text-[30px] font-extrabold leading-tight anim-pulse">{formatWon(balance)}</div>
@@ -246,5 +272,37 @@ function MiniTx({ t, me, data, now }: { t: Tx; me: string; data: RoomData; now: 
       </span>
       <span className="shrink-0 text-[11px] text-sub">{timeAgo(t.resolved_at ?? t.created_at, now)}</span>
     </div>
+  );
+}
+
+type StealAlertData = StealResult & { by: string };
+
+/** 훔치기 결과를 판 가운데에 네 방향으로 크게 띄운다 */
+function StealAlert({ r, data, onClose }: { r: StealAlertData; data: RoomData; onClose: () => void }) {
+  const thief = data.playerById.get(r.by)?.nickname ?? '누군가';
+  const bank = r.target == null;
+  const victim = bank ? '은행' : `${data.playerById.get(r.target!)?.nickname ?? '누군가'}님`;
+  const title = r.success ? (bank ? '💰 은행 털기 성공!' : '🦹 훔치기 성공!') : '🚨 딱 걸렸다!';
+  const line1 = r.success
+    ? `${thief}님이 ${victim}에게서 ${formatWon(r.amount)}을 훔쳤어요`
+    : `${thief}님이 ${victim}${bank ? '을 털다' : '의 돈을 훔치다'} 걸렸어요`;
+  const line2 = r.success ? null
+    : `${bank ? '벌금' : '배상금'} ${formatWon(r.paid)} · 🏝️ 무인도로 이동!${r.bankrupt ? ' · 💸 파산' : ''}`;
+  return (
+    <button onClick={onClose} className={`absolute inset-0 z-10 anim-pop ${r.success ? 'bg-[#0B3B2A]/88' : 'bg-[#4A0D12]/88'}`}
+      style={{ containerType: 'size' }} aria-label="닫기">
+      <div className="absolute inset-0 flex items-center justify-center text-[72px]" style={{ animation: 'pulse .8s ease infinite' }}>
+        {r.success ? (bank ? '💰' : '🦹') : '🚨'}
+      </div>
+      {(['S', 'W', 'N', 'E'] as Side[]).map((sd) => (
+        <Facing key={sd} side={sd}>
+          <div className="absolute inset-x-0 bottom-3 flex flex-col items-center px-14 text-center text-white">
+            <div className="text-[22px] font-black">{title}</div>
+            <div className="mt-0.5 text-[13px] font-semibold opacity-90">{line1}</div>
+            {line2 && <div className="mt-1 rounded-full bg-white/15 px-3 py-0.5 text-[13px] font-bold">{line2}</div>}
+          </div>
+        </Facing>
+      ))}
+    </button>
   );
 }

@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test:db": "node scripts/test-schema.mjs"
+    "test:db": "node scripts/test-schema.mjs",
+    "voice": "node --env-file=.env.local scripts/gen-voice.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

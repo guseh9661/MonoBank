@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { DiceEngine, type RollResult, type Side } from '@/dice/engine';
-import { speak, stopSpeaking } from '@/lib/speak';
+import { playClips, preloadVoice, rollClips, stopSpeaking } from '@/lib/speak';
 import { Facing } from './sides';
 import type { DiceSettings } from '@/dice/settings';
 
@@ -42,7 +42,7 @@ export function DiceStage({ settings, onToggleSound, compact, rotate, onEvent, o
       onResult: (r) => {
         setRolling(false);
         setResult(r);
-        if (r.narration && settingsRef.current.voice) void speak(r.narration);
+        if (settingsRef.current.voice) void playClips(rollClips(r));
         onEventRef.current?.({ type: 'result', result: r });
       },
       onHint: (t) => { setHint(t); onEventRef.current?.({ type: 'hint', text: t }); },
@@ -50,6 +50,7 @@ export function DiceStage({ settings, onToggleSound, compact, rotate, onEvent, o
       onGray: setGray,
     });
     engineRef.current = engine;
+    preloadVoice();
     (window as unknown as { __monobankDice?: DiceEngine }).__monobankDice = engine;
     const forced = new URLSearchParams(window.location.search).get('event');
     if (forced) engine.force(forced);

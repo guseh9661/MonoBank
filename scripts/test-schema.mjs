@@ -111,10 +111,38 @@ await q(`select transfer_banker($1,$2)`, [tok('d'), b.id]);
 assert((await one(`select banker_id from rooms where id=$1`, [room.id])).banker_id === b.id, 'banker moved');
 await q(`select set_banker($1,$2,$3)`, [room.id, tok('host'), d.id]);
 
+// 훔치기
+const st = (who, target, amount, success) => one(`select _steal($1,$2,$3,$4) as r`, [who.id, target, amount, success]).then((x) => x.r);
+await expectErr(`select steal($1,$2,$3)`, [tok('c2'), a.id, 1234], 'INVALID_AMOUNT');
+await expectErr(`select steal($1,$2,$3)`, [tok('c2'), c2.id, 500000], 'INVALID_TARGET');
+const real = await one(`select steal($1,null,null) as r`, [tok('c2')]);
+assert(typeof real.r.success === 'boolean', 'steal runs');
+await q(`delete from transactions where category in ('steal','steal_fine')`); // 무작위 결과 되돌리기
+let ba = await bal(a), bc = await bal(c2);
+let r1 = await st(c2, a.id, 1000000, true);
+assert(r1.success && await bal(a) === ba - 1000000 && await bal(c2) === bc + 1000000, 'steal player success');
+ba = await bal(a); const bb = await bal(b), bd = await bal(d); bc = await bal(c2);
+r1 = await st(c2, a.id, 1000000, false);
+assert(!r1.success && r1.paid === 1500000 && !r1.bankrupt, 'steal player fail');
+assert(await bal(c2) === bc - 1500000 && await bal(a) === ba + 500000 && await bal(b) === bb + 500000 && await bal(d) === bd + 500000, 'fine split');
+bc = await bal(c2);
+r1 = await st(c2, null, null, true);
+assert(r1.success && await bal(c2) === bc + 2000000, 'bank steal success');
+bc = await bal(c2);
+r1 = await st(c2, null, null, false);
+assert(!r1.success && await bal(c2) === bc - 3000000, 'bank steal fail');
+// 돈이 모자라면 파산
+await q(`select transfer($1,$2,$3)`, [tok('c2'), a.id, (await bal(c2)) - 1000000]);
+r1 = await st(c2, null, null, false);
+assert(r1.bankrupt && r1.paid === 1000000 && await bal(c2) === 0, 'bankrupt pays all');
+assert((await one(`select bankrupt from players where id=$1`, [c2.id])).bankrupt === true, 'bankrupt flag');
+await expectErr(`select steal($1,null,null)`, [tok('c2')], 'BANKRUPT');
+
 // 보안: anon 은 비밀 테이블/직접 쓰기 불가
 await db.exec(`set role anon`);
 await expectErr(`select * from player_secrets`, [], 'permission denied');
 await expectErr(`select _balance($1)`, [a.id], 'permission denied');
+await expectErr(`select _steal($1,null,null,true)`, [a.id], 'permission denied');
 await db.exec(`reset role`);
 
 // 종료

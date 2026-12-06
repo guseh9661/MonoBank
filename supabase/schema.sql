@@ -593,6 +593,101 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
+-- 훔치기
+--  플레이어 대상: 정해진 3가지 금액 중 선택, 성공 3%. 실패하면 그 금액의 1.5배를
+--                 나머지 플레이어(대상 포함)에게 나눠 준다.
+--  은행 대상:     성공 1% 에 2M. 실패하면 벌금 3M 을 은행에 낸다.
+--  실패 시 낼 돈이 모자라면 있는 돈을 전부 내고 파산.
+--  성공 여부는 서버의 random() 으로만 정한다 (_steal 은 외부 호출 불가, 테스트용).
+-- ---------------------------------------------------------------------
+alter table public.players add column if not exists bankrupt boolean not null default false;
+
+create or replace function public._steal(p_me uuid, p_target uuid, p_amount bigint, p_success boolean)
+returns json
+language plpgsql security definer set search_path = public as $$
+declare
+  me public.players;
+  r public.rooms;
+  g uuid := gen_random_uuid();
+  v_bal bigint;
+  v_fine bigint;
+  v_pay bigint;
+  v_take bigint;
+  v_n int;
+  v_share bigint;
+  v_rest bigint;
+  v_bankrupt boolean := false;
+  p record;
+  i int := 0;
+begin
+  select * into me from players where id = p_me for update;
+  r := _assert_playing(me.room_id);
+  if me.bankrupt then perform _fail('BANKRUPT'); end if;
+  v_bal := _balance(me.id);
+
+  if p_target is null then
+    -- 은행
+    if p_success then
+      insert into transactions (room_id, from_player, to_player, amount, category, memo, status, requested_by, resolved_by, resolved_at, group_id)
+      values (r.id, null, me.id, 2000000, 'steal', '은행 털기 성공', 'completed', me.id, me.id, now(), g);
+      return json_build_object('success', true, 'target', null, 'amount', 2000000, 'paid', 0, 'bankrupt', false);
+    end if;
+    v_fine := 3000000;
+    v_pay := least(v_fine, v_bal);
+    v_bankrupt := v_bal < v_fine;
+    if v_pay > 0 then
+      insert into transactions (room_id, from_player, to_player, amount, category, memo, status, requested_by, resolved_by, resolved_at, group_id)
+      values (r.id, me.id, null, v_pay, 'steal_fine', '은행 털기 벌금', 'completed', me.id, me.id, now(), g);
+    end if;
+  else
+    -- 플레이어
+    perform _check_member(r.id, p_target);
+    if p_target = me.id then perform _fail('INVALID_TARGET'); end if;
+    if p_amount is null or p_amount not in (500000, 1000000, 2000000) then perform _fail('INVALID_AMOUNT'); end if;
+    perform 1 from players where id = p_target for update;
+    if p_success then
+      v_take := least(p_amount, _balance(p_target));
+      if v_take > 0 then
+        insert into transactions (room_id, from_player, to_player, amount, category, memo, status, requested_by, resolved_by, resolved_at, group_id)
+        values (r.id, p_target, me.id, v_take, 'steal', '훔치기 성공', 'completed', me.id, me.id, now(), g);
+      end if;
+      return json_build_object('success', true, 'target', p_target, 'amount', v_take, 'paid', 0, 'bankrupt', false);
+    end if;
+    v_fine := p_amount * 3 / 2;
+    v_pay := least(v_fine, v_bal);
+    v_bankrupt := v_bal < v_fine;
+    select count(*) into v_n from players where room_id = r.id and id <> me.id;
+    if v_n > 0 and v_pay > 0 then
+      v_share := v_pay / v_n;
+      v_rest := v_pay - v_share * v_n;
+      for p in select id from players where room_id = r.id and id <> me.id order by seat loop
+        i := i + 1;
+        -- 나누어 떨어지지 않는 나머지는 첫 사람에게
+        v_take := v_share;
+        if i = 1 then v_take := v_take + v_rest; end if;
+        if v_take > 0 then
+          insert into transactions (room_id, from_player, to_player, amount, category, memo, status, requested_by, resolved_by, resolved_at, group_id)
+          values (r.id, me.id, p.id, v_take, 'steal_fine', '훔치기 실패 배상', 'completed', me.id, me.id, now(), g);
+        end if;
+      end loop;
+    end if;
+  end if;
+
+  if v_bankrupt then update players set bankrupt = true where id = me.id; end if;
+  return json_build_object('success', false, 'target', p_target, 'amount', v_fine, 'paid', v_pay, 'bankrupt', v_bankrupt);
+end $$;
+
+-- p_target = null 이면 은행
+create or replace function public.steal(p_token text, p_target uuid default null, p_amount bigint default null)
+returns json
+language plpgsql security definer set search_path = public as $$
+declare
+  me public.players := _player_by_token(p_token);
+begin
+  return _steal(me.id, p_target, p_amount, random() < case when p_target is null then 0.01 else 0.03 end);
+end $$;
+
+-- ---------------------------------------------------------------------
 -- 정리: 3일 지난 방 삭제 (pg_cron 사용 시 아래 주석 참고)
 -- ---------------------------------------------------------------------
 create or replace function public.cleanup_old_rooms()
@@ -615,7 +710,8 @@ begin
   foreach f in array array[
     'public._fail(text)', 'public._player_by_token(text)', 'public._balance(uuid)',
     'public._room_for_update(uuid)', 'public._check_amount(bigint)', 'public._check_host(uuid,text)',
-    'public._check_member(uuid,uuid)', 'public._assert_playing(uuid)', 'public.cleanup_old_rooms()'
+    'public._check_member(uuid,uuid)', 'public._assert_playing(uuid)', 'public.cleanup_old_rooms()',
+    'public._steal(uuid,uuid,bigint,boolean)'
   ] loop
     execute format('revoke execute on function %s from public', f);
     begin
@@ -643,7 +739,7 @@ begin
     'public.respond_request(text,uuid,boolean)', 'public.bank_pay(text,uuid,bigint,text,text)',
     'public.bank_charge(text,uuid,bigint,text,text)', 'public.cancel_transaction(text,uuid)',
     'public.set_auto_approve(text,boolean)', 'public.request_rejoin(uuid,uuid,text)',
-    'public.respond_rejoin(uuid,boolean,text,text)'
+    'public.respond_rejoin(uuid,boolean,text,text)', 'public.steal(text,uuid,bigint)'
   ] loop
     execute format('grant execute on function %s to anon, authenticated', f);
   end loop;

@@ -20,6 +20,8 @@ export const CATEGORIES: Category[] = [
   { id: 'loan', label: '담보 대출', emoji: '🏦', dirs: ['fromBank'] },
   { id: 'repay', label: '대출 상환', emoji: '💳', dirs: ['toBank'] },
   { id: 'sale', label: '부동산 매각', emoji: '🏷️', dirs: ['fromBank'] },
+  { id: 'steal', label: '훔치기', emoji: '🦹', dirs: [] },
+  { id: 'steal_fine', label: '훔치기 벌금', emoji: '🚨', dirs: [] },
   { id: 'etc', label: '', emoji: '💸', dirs: ['p2p', 'toBank', 'fromBank'] },
 ];
 

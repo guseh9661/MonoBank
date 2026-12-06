@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   ALREADY_RESOLVED: '이미 처리된 요청이에요.',
   NOT_ALLOWED: '권한이 없어요.',
   REQUEST_NOT_FOUND: '요청을 찾을 수 없어요.',
+  BANKRUPT: '파산해서 할 수 없어요.',
   NO_ROOM_CODE: '방 번호를 만들지 못했어요. 다시 시도해 주세요.',
 };
 

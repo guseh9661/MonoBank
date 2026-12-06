@@ -19,6 +19,7 @@ export interface Player {
   nickname: string;
   color: Color;
   joined_at: string;
+  bankrupt?: boolean;
 }
 
 export type TxStatus = 'requested' | 'completed' | 'rejected' | 'cancelled';
@@ -46,3 +47,11 @@ export interface RejoinRequest {
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   created_at: string;
 }
+
+/** 훔치기 결과. target = null 이면 은행. 실패면 amount 는 내야 할 돈, paid 는 실제로 낸 돈 */
+export interface StealResult { success: boolean; target: string | null; amount: number; paid: number; bankrupt: boolean }
+
+/** 플레이어 상대로 훔칠 수 있는 금액 (schema.sql 의 _steal 과 같아야 함) */
+export const STEAL_AMOUNTS = [500000, 1000000, 2000000] as const;
+export const STEAL_BANK = { chance: 1, prize: 2000000, fine: 3000000 } as const;
+export const STEAL_PLAYER_CHANCE = 3;

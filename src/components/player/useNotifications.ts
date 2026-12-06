@@ -28,7 +28,15 @@ export function useNotifications(data: RoomData, meId: string | null) {
       const amt = formatWon(t.amount);
       const vib = (p: number | number[]) => { if (navigator.vibrate) navigator.vibrate(p); };
 
-      if (t.status === 'completed' && t.to_player === meId && t.from_player !== meId) {
+      const stealCat = t.category === 'steal' || t.category === 'steal_fine';
+      if (stealCat && t.requested_by === meId) continue; // 훔친 본인은 결과 화면으로 본다
+      if (t.status === 'completed' && t.category === 'steal' && t.from_player === meId) {
+        toast({ emoji: '🦹', text: `${nameOf(t.to_player, m)}님이 내 돈 ${amt}을 훔쳐 갔어요!`, tone: 'error' });
+        vib([200, 80, 200]);
+      } else if (t.status === 'completed' && t.category === 'steal_fine' && t.to_player === meId) {
+        toast({ emoji: '🚨', text: `${nameOf(t.from_player, m)}님이 훔치다 걸려서 배상금 ${amt}이 들어왔어요` });
+        vib([60, 40, 60]);
+      } else if (t.status === 'completed' && t.to_player === meId && t.from_player !== meId) {
         if (t.category === 'start') toast({ emoji: '🎉', text: `시작 자금 ${amt}이 들어왔어요` });
         else if (t.category === 'salary') toast({ emoji: '💰', text: `월급 ${amt}이 들어왔어요` });
         else toast({ emoji: cat.emoji, text: `${nameOf(t.from_player, m)}${t.from_player ? '님이' : '에서'} ${amt}을 보냈어요` });

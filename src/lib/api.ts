@@ -1,6 +1,6 @@
 import { sb } from './supabase';
 import { toKoreanError } from './errors';
-import type { Player, RejoinRequest, Room, Tx } from './types';
+import type { Player, RejoinRequest, Room, StealResult, Tx } from './types';
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await sb().rpc(fn, args);
@@ -54,6 +54,8 @@ export const api = {
   endRoom: (roomId: string, hostToken: string) =>
     rpc<void>('end_room', { p_room_id: roomId, p_host_token: hostToken }),
 
+  steal: (token: string, target: string | null, amount: number | null) =>
+    rpc<StealResult>('steal', { p_token: token, p_target: target, p_amount: amount }),
   transfer: (token: string, to: string | null, amount: number, category: string) =>
     rpc<Tx>('transfer', { p_token: token, p_to: to, p_amount: amount, p_category: category }),
   transferAll: (token: string, amount: number, category: string) =>
