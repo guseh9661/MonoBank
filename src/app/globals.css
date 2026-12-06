@@ -1,26 +1,55 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-blue: #3182f6;
+  --color-blue-dark: #1b64da;
+  --color-blue-soft: #e8f3ff;
+  --color-red: #f04452;
+  --color-green: #03b26c;
+  --color-ink: #191f28;
+  --color-ink-2: #333d4b;
+  --color-ink-3: #4e5968;
+  --color-sub: #8b95a1;
+  --color-line: #e5e8eb;
+  --color-bg: #f2f4f6;
+  --color-bg-2: #f9fafb;
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html, body { background: var(--color-bg); color: var(--color-ink); }
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  word-break: keep-all;
 }
+button { cursor: pointer; -webkit-user-select: none; user-select: none; }
+button:disabled { cursor: default; }
+.tnum { font-variant-numeric: tabular-nums; }
+.press { transition: transform .12s ease, background-color .15s ease, opacity .15s ease; }
+.press:active:not(:disabled) { transform: scale(0.97); }
+.safe-bottom { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+
+@keyframes pop { 0% { transform: scale(.6); opacity: 0 } 60% { transform: scale(1.08); opacity: 1 } 100% { transform: scale(1) } }
+@keyframes fadeUp { from { transform: translateY(12px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes slideUp { from { transform: translateY(100%) } to { transform: none } }
+@keyframes slideIn { from { transform: translateX(24px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes flashOut { from { opacity: 1 } to { opacity: 0 } }
+@keyframes pulse { 0% { transform: scale(1) } 40% { transform: scale(1.06) } 100% { transform: scale(1) } }
+@keyframes shake { 0%,100% { transform: none } 20%,60% { transform: translateX(-6px) } 40%,80% { transform: translateX(6px) } }
+@keyframes toastIn { from { transform: translateY(-120%); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes draw { to { stroke-dashoffset: 0 } }
+@keyframes blink { 50% { opacity: 0 } }
+@keyframes glow { 0%,100% { box-shadow: 0 0 0 0 rgba(49,130,246,.35) } 50% { box-shadow: 0 0 0 10px rgba(49,130,246,0) } }
+
+.anim-pop { animation: pop .45s cubic-bezier(.2,.9,.3,1.2) both; }
+.anim-fade-up { animation: fadeUp .35s ease both; }
+.anim-slide-up { animation: slideUp .32s cubic-bezier(.2,.8,.2,1) both; }
+.anim-slide-in { animation: slideIn .3s ease both; }
+.anim-fade-in { animation: fadeIn .25s ease both; }
+.anim-pulse { animation: pulse .35s ease; }
+.anim-shake { animation: shake .4s ease; }
+.anim-glow { animation: glow 1.6s ease infinite; }
+.caret::after { content: "▍"; animation: blink 1s step-end infinite; margin-left: 2px; opacity: .7; }

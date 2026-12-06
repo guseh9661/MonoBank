@@ -1,69 +1,79 @@
-import Image from "next/image";
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { isConfigured } from '@/lib/supabase';
+import { api } from '@/lib/api';
+import { hostStore, newToken } from '@/lib/storage';
+import { Button } from '@/components/ui/Button';
+import { useToast } from '@/components/ui/Toast';
 
 export default function Home() {
+  const router = useRouter();
+  const toast = useToast();
+  const [code, setCode] = useState('');
+  const [creating, setCreating] = useState(false);
+
+  const create = async () => {
+    setCreating(true);
+    try {
+      const hostToken = newToken();
+      const room = await api.createRoom(hostToken);
+      hostStore.set(room.code, { roomId: room.id, hostToken });
+      router.push(`/host/${room.code}`);
+    } catch (e) {
+      toast({ text: (e as Error).message, tone: 'error' });
+      setCreating(false);
+    }
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-10">
+      <div className="anim-fade-up">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue text-[28px] shadow-[0_8px_20px_rgba(49,130,246,.35)]">🎩</div>
+        <h1 className="mt-6 text-[30px] font-bold leading-tight">모노뱅크</h1>
+        <p className="mt-2 text-[17px] leading-relaxed text-ink-3">
+          모노폴리 전자은행 카드와 단말기를<br />스마트폰 뱅킹으로 바꿔 보세요.
+        </p>
+      </div>
+
+      {!isConfigured && (
+        <div className="mt-6 rounded-2xl bg-[#FFF6DE] p-4 text-[14px] leading-relaxed text-[#8A6100]">
+          Supabase 환경 변수가 없어요. <b>NEXT_PUBLIC_SUPABASE_URL</b>과 <b>NEXT_PUBLIC_SUPABASE_ANON_KEY</b>를 설정해 주세요.
+          (README 참고)
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      )}
+
+      <section className="mt-8 rounded-[24px] bg-white p-5 anim-fade-up" style={{ animationDelay: '.05s' }}>
+        <div className="text-[13px] font-semibold text-blue">태블릿에서</div>
+        <div className="mt-1 text-[19px] font-bold">새 게임 방 만들기</div>
+        <p className="mt-1 text-[14px] text-sub">태블릿이 은행 객장 전광판이 돼요. QR로 4명이 입장해요.</p>
+        <Button full className="mt-4" onClick={create} loading={creating} disabled={!isConfigured}>방 만들기</Button>
+      </section>
+
+      <section className="mt-3 rounded-[24px] bg-white p-5 anim-fade-up" style={{ animationDelay: '.1s' }}>
+        <div className="text-[13px] font-semibold text-blue">스마트폰에서</div>
+        <div className="mt-1 text-[19px] font-bold">방 번호로 입장하기</div>
+        <p className="mt-1 text-[14px] text-sub">QR 인식이 안 되면 태블릿에 보이는 4자리 번호를 입력하세요.</p>
+        <div className="mt-4 flex gap-2">
+          <input
+            inputMode="numeric" maxLength={4} value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+            placeholder="0000"
+            className="tnum h-14 min-w-0 flex-1 rounded-2xl bg-bg px-4 text-center text-[22px] font-bold tracking-[0.4em] outline-none focus:ring-2 focus:ring-blue"
+          />
+          <Button variant="dark" disabled={code.length !== 4} onClick={() => router.push(`/join/${code}`)}>입장</Button>
         </div>
-      </main>
-    </div>
+      </section>
+
+      <Link href="/dice" className="press mt-3 flex items-center justify-between rounded-[24px] bg-white p-5 anim-fade-up" style={{ animationDelay: '.15s' }}>
+        <div>
+          <div className="text-[17px] font-bold">🎲 주사위만 굴려 보기</div>
+          <div className="mt-0.5 text-[14px] text-sub">3D 주사위와 깜짝 이벤트</div>
+        </div>
+        <svg width="20" height="20" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="#B0B8C1" strokeWidth="2.2" strokeLinecap="round" /></svg>
+      </Link>
+    </main>
   );
 }
